@@ -1,0 +1,100 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $# -lt 3 || "$3" != /* ]]; then
+    echo "Back2Launch: 缺少有效的安装目标卷。" >&2
+    exit 1
+fi
+
+raw_application="${3%/}/Applications/Back2Launch.app"
+raw_executable="$raw_application/Contents/MacOS/Back2Launch"
+apps_dir="${3%/}/Applications"
+if [[ -d "$apps_dir" ]]; then
+    apps_dir="$(cd "$apps_dir" && pwd -P)"
+fi
+application="$apps_dir/Back2Launch.app"
+executable="$application/Contents/MacOS/Back2Launch"
+
+# First-time install: no previous bundle exists.
+if [[ ! -d "$application" ]]; then
+    exit 0
+fi
+
+find_running_entries() {
+    /bin/ps -axww -o state=,uid=,pid=,args= | TARGET_A="$executable" TARGET_B="$raw_executable" SELF_PID="$$" /usr/bin/awk '
+        BEGIN { ta = ENVIRON["TARGET_A"]; tb = ENVIRON["TARGET_B"]; self_pid = ENVIRON["SELF_PID"] }
+        function matches_exact(str, prefix,    after) {
+            if (prefix == "" || index(str, prefix) != 1) return 0
+            after = substr(str, length(prefix) + 1, 1)
+            return (after == "" || after == " " || after == "\t")
+        }
+        function matches_target(str, t) {
+            return matches_exact(str, t) || matches_exact(str, "/bin/bash " t) || matches_exact(str, "/bin/sh " t)
+        }
+        {
+            state = $1
+            if (substr(state, 1, 1) == "Z") next
+            uid = $2
+            pid = $3
+            if (pid == self_pid) next
+            line = $0
+            sub(/^[ \t]*[^ \t]+[ \t]+[0-9]+[ \t]+[0-9]+[ \t]+/, "", line)
+            if (matches_target(line, ta) || matches_target(line, tb)) {
+                print uid, pid
+            }
+        }
+    '
+}
+
+running=$(find_running_entries || true)
+if [[ -z "$running" ]]; then
+    exit 0
+fi
+
+console_uid=$(/usr/bin/stat -f %u /dev/console 2>/dev/null || echo "")
+other_users=()
+own_pids=()
+
+while read -r uid pid; do
+    [[ -z "${pid:-}" ]] && continue
+    if [[ -z "$console_uid" || "$uid" != "$console_uid" ]]; then
+        other_users+=("UID=$uid(PID=$pid)")
+    else
+        own_pids+=("$pid")
+    fi
+done <<< "$running"
+
+if (( ${#other_users[@]} > 0 )); then
+    echo "Back2Launch: 检测到其他登录用户正在运行 $application（${other_users[*]}），无法安全覆盖，请先退出后重试。" >&2
+    exit 1
+fi
+
+if (( ${#own_pids[@]} == 0 )); then
+    exit 0
+fi
+
+bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$application/Contents/Info.plist" 2>/dev/null || echo "local.back2launch.Back2Launchpad")
+
+# Request orderly application termination in the desktop user's session.
+if [[ "$console_uid" =~ ^[0-9]+$ && "$console_uid" -ne 0 ]]; then
+    /bin/launchctl asuser "$console_uid" \
+        /usr/bin/sudo -n -u "#$console_uid" \
+        /usr/bin/osascript -e "tell application id \"$bundle_id\" to quit" >/dev/null 2>&1 || true
+fi
+
+# Give the app up to 3 seconds for AppleEvent quit, then send polite SIGTERM (never SIGKILL).
+for attempt in $(seq 1 40); do
+    remaining=$(find_running_entries || true)
+    if [[ -z "$remaining" ]]; then
+        exit 0
+    fi
+    if [[ "$attempt" -eq 12 ]]; then
+        while read -r _uid pid; do
+            [[ -n "${pid:-}" ]] && /bin/kill -TERM "$pid" 2>/dev/null || true
+        done <<< "$remaining"
+    fi
+    /bin/sleep 0.25
+done
+
+echo "Back2Launch: 旧版程序未能正常退出，已中止覆盖安装以保护未保存状态。" >&2
+exit 1

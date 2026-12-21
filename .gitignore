@@ -1,0 +1,70 @@
+# Build outputs and release containers
+build/
+/dist/
+.build/
+/.swiftpm/
+DerivedData/
+*.app/
+*.dSYM/
+**/xcuserdata/
+*.xcuserstate
+
+# Machine-local state; ignored does not mean disposable
+/.local/
+/.secrets/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Real secrets and private signing bundles (never commit private keys or passwords)
+.env
+.env.*
+!.env.example
+!.env.sample
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.p8
+*.mobileprovision
+*.provisionprofile
+*.pkg
+*.dmg
+/release_signing/identity/
+
+# OS and editor state
+.DS_Store
+._*
+.AppleDouble/
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+*~
+
+# Generated diagnostic recordings
+*.trace/
+*.xcresult/
+*.profraw
+*.profdata
+*.log
+*.tmp
+
+# Local media assets
+/media/
+
+# Protect portable release configuration and authoritative release history
+!/config/
+!/config/release/
+!/config/release/*.json
+!/config/release/*.txt

@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $# -lt 3 || "$3" != /* ]]; then
+    echo "Back2Launch: 缺少有效的安装目标卷。" >&2
+    exit 1
+fi
+
+raw_application="${3%/}/Applications/Back2Launch.app"
+raw_executable="$raw_application/Contents/MacOS/Back2Launch"
+apps_dir="${3%/}/Applications"
+if [[ -d "$apps_dir" ]]; then
+    apps_dir="$(cd "$apps_dir" && pwd -P)"
+fi
+application="$apps_dir/Back2Launch.app"
+executable="$application/Contents/MacOS/Back2Launch"
+if [[ ! -d "$application" ]]; then
+    echo "Back2Launch: 安装后的应用不存在：$application" >&2
+    exit 1
+fi
+
+# Verify installed bundle signature strictly before launching.
+/usr/bin/codesign --verify --deep --strict "$application"
+
+console_uid=$(/usr/bin/stat -f %u /dev/console 2>/dev/null || echo "")
+if [[ ! "$console_uid" =~ ^[0-9]+$ || "$console_uid" -eq 0 ]]; then
+    echo "Back2Launch: 已安装、未启动——当前没有可用于启动应用的已登录桌面用户会话。" >&2
+    exit 1
+fi
+
+is_running_for_user() {
+    /bin/ps -axww -o state=,uid=,pid=,args= | TARGET_A="$executable" TARGET_B="$raw_executable" WANT_UID="$console_uid" SELF_PID="$$" /usr/bin/awk '
+        BEGIN { ta = ENVIRON["TARGET_A"]; tb = ENVIRON["TARGET_B"]; want_uid = ENVIRON["WANT_UID"]; self_pid = ENVIRON["SELF_PID"] }
+        function matches_exact(str, prefix,    after) {
+            if (prefix == "" || index(str, prefix) != 1) return 0
+            after = substr(str, length(prefix) + 1, 1)
+            return (after == "" || after == " " || after == "\t")
+        }
+        function matches_target(str, t) {
+            return matches_exact(str, t) || matches_exact(str, "/bin/bash " t) || matches_exact(str, "/bin/sh " t)
+        }
+        substr($1, 1, 1) != "Z" && $2 == want_uid && $3 != self_pid {
+            line = $0
+            sub(/^[ \t]*[^ \t]+[ \t]+[0-9]+[ \t]+[0-9]+[ \t]+/, "", line)
+            if (matches_target(line, ta) || matches_target(line, tb)) {
+                found = 1
+            }
+        }
+        END { exit(found ? 0 : 1) }
+    '
+}
+
+# Launch in the desktop user's login session (without -n so macOS avoids duplicate instances).
+/bin/launchctl asuser "$console_uid" \
+    /usr/bin/sudo -n -u "#$console_uid" \
+    /usr/bin/open "$application"
+
+# Confirm the newly installed app is actually running; submitting open alone is not proof of launch.
+for _ in $(seq 1 40); do
+    if is_running_for_user; then
+        exit 0
+    fi
+    /bin/sleep 0.2
+done
+
+echo "Back2Launch: 已安装、启动失败——未能确认新版程序在当前用户会话中运行：$application" >&2
+exit 1

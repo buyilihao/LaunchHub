@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "product": {
+    "app_id": "local.back2launch.Back2Launchpad",
+    "product_id": "back2launch",
+    "display_name": "Back2Launch",
+    "artifact_prefix": "Back2Launch",
+    "channel": "direct"
+  },
+  "platform": "macos",
+  "architecture": "arm64",
+  "windows_enabled": false,
+  "reusable_cache_enabled": false,
+  "versioning": {
+    "format": "major.minor.patch",
+    "build_number_strategy": "monotonic_increment",
+    "build_number_floor": 0
+  },
+  "installation": {
+    "resident_background": true,
+    "package_format": "pkg",
+    "install_location": "/Applications",
+    "app_bundle_name": "Back2Launch.app",
+    "package_id": "local.back2launch.Back2Launchpad.installer",
+    "installer_flow_version": 2,
+    "auto_close": true,
+    "auto_launch": true
+  },
+  "signing": {
+    "strategy": "persistent-self-signed",
+    "directory": "release_signing/identity",
+    "public_pin_path": "release_signing/identity/signing_identity.json",
+    "common_name": "Back2Launch Release Signing",
+    "bundle_id": "local.back2launch.Back2Launchpad",
+    "dock_plugin_id": "local.back2launch.Back2Launchpad.DockTile",
+    "entitlements_path": null
+  },
+  "history_path": "config/release/release_history.json",
+  "version_metadata_path": "config/release/version.json",
+  "release_notes_path": "config/release/release_notes.txt",
+  "default_output_directory": "dist"
+}
