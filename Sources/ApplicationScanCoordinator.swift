@@ -95,7 +95,8 @@ import AppKit
                         self.applicationIcons[record.path] = (record.modified, icon)
                     }
                     applications[record.path] = Application(id: record.path, name: record.name, icon: icon,
-                        added: record.added, searchText: record.searchText, iconModified: record.modified, iconRevision: revision)
+                        added: record.added, searchText: record.searchText, iconModified: record.modified, iconRevision: revision,
+                        isSystem: record.isSystem)
                 }
                 self.publish(applications, result)
                 let next = self.pendingApplicationChanges

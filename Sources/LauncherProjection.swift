@@ -67,7 +67,17 @@ import Foundation
         visibleCache = ids
         return ids
     }
+    /// 按当前布局排序规则重排给定 ID 列表，用于将动态排序视图固化为自定义顺序。
+    func sorted(_ ids: [String], layout: Layout, apps: [String: Application]) -> [String] {
+        ids.sorted { sortsBefore($0, $1, layout: layout, apps: apps) }
+    }
+    private func isSystem(_ id: String, apps: [String: Application]) -> Bool {
+        if let app = apps[id] { return app.isSystemApplication }
+        return id.hasPrefix("/System/Applications/")
+    }
     private func sortsBefore(_ a: String, _ b: String, layout: Layout, apps: [String: Application]) -> Bool {
+        let aSystem = isSystem(a, apps: apps), bSystem = isSystem(b, apps: apps)
+        if aSystem != bSystem { return aSystem }
         let result: ComparisonResult
         switch layout.sort {
         case "used": result = (layout.lastOpened[b] ?? .distantPast).compare(layout.lastOpened[a] ?? .distantPast)

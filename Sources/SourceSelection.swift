@@ -8,7 +8,7 @@ struct SourceSelection {
     private let customRoots: Set<String>
 
     static var defaultRoots: [String] {
-        ["/Applications", "/System/Applications", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path]
+        ["/Applications", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path, "/Users/Shared/Applications"]
     }
 
     static func canonicalPath(_ path: String) -> String {

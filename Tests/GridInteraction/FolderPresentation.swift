@@ -5,7 +5,7 @@ import SwiftUI
 extension GridInteractionChecks {
     @MainActor static func folderPresentation(paths: [String], apps: [String: Application]) throws {
         let store = Store(stateURL: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("presentation.json"))
-        store.apps = apps; store.layout.columns = 3; store.layout.rows = 2
+        store.apps = apps; store.layout.columns = 3; store.layout.rows = 2; store.layout.sort = "custom"
         var folder = Folder(name: "过渡", apps: Array(paths[6...11]))
         folder.pageStarts = [paths[9]]
         store.layout.folders = [folder]

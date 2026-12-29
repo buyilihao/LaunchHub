@@ -9,7 +9,7 @@ extension GridInteractionChecks {
         var folder = Folder(name: "拖出检查", apps: Array(paths.prefix(6)))
         folder.pageStarts = [paths[3]]
         var original = Layout()
-        original.columns = 3; original.rows = 2
+        original.columns = 3; original.rows = 2; original.sort = "custom"
         original.folders = [folder]
         original.order = Array(paths[6...9]) + [folder.id] + Array(paths[10...11])
         original.pageStarts = [folder.id]

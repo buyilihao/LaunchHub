@@ -23,6 +23,7 @@ struct ApplicationScanRecord {
     let added: Date?
     let modified: Date?
     let searchText: String
+    let isSystem: Bool
 }
 
 /// 单次扫描输出的增量或全量结果，包含更新记录、移除集合、需刷新图标集合及非致命错误。
@@ -123,8 +124,9 @@ enum ApplicationScanner {
                     let initials = latin.split(separator: " ").compactMap(\.first).map(String.init).joined()
                     text = "\(name) \(url.deletingPathExtension().lastPathComponent) \(latin) \(latin.replacingOccurrences(of: " ", with: "")) \(initials)"
                 }
+                let isSystem = path.hasPrefix("/System/Applications/") || Bundle(url: url)?.bundleIdentifier?.hasPrefix("com.apple.") == true
                 result.records[path] = ApplicationScanRecord(path: path, name: name, added: values.creationDate,
-                    modified: values.contentModificationDate, searchText: text)
+                    modified: values.contentModificationDate, searchText: text, isSystem: isSystem)
                 if changes.invalidatesAllIcons || dirtyForms.contains(where: { SourceSelection.contains(path, path: $0) }) {
                     result.invalidatedIcons.insert(path)
                 }

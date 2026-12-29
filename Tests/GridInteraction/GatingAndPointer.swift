@@ -5,7 +5,7 @@ import SwiftUI
 extension GridInteractionChecks {
     @MainActor static func gatingAndPointer(paths: [String], apps: [String: Application]) throws {
         let store = Store(stateURL: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("layout.json"))
-        store.layout.columns = 3; store.layout.rows = 2; store.layout.order = paths
+        store.layout.columns = 3; store.layout.rows = 2; store.layout.order = paths; store.layout.sort = "custom"
         store.apps = apps
         store.presented = true
         let gate = GridInteractionGate()

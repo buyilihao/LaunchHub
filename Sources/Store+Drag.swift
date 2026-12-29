@@ -18,12 +18,42 @@ extension Store {
     var canDrop: Bool { !dragging.isEmpty && layout.sort == "custom" && query.isEmpty && !settings && !reorganizing }
     /// 开始拖拽：命中已选项目时按当前可见顺序整体拖动，否则仅拖动单项。
     func beginDrag(_ id: String) -> Bool {
-        guard layout.sort == "custom", query.isEmpty, !settings, !reorganizing else {
-            error = "请先清空搜索并切换到自定义排序后拖拽。"; return false
+        guard query.isEmpty, !settings, !reorganizing else {
+            error = "请先清空搜索后拖拽。"; return false
         }
+        guard materializeCustomOrderIfNeeded() else { return false }
         cancelPageTurn()
         dragging = selection.contains(id) ? visible.filter { selection.contains($0) } : [id]
         return true
+    }
+    /// 动态排序视图首次拖拽时将当前显示顺序固化为自定义顺序，使用户仍可拖拽调整位置。
+    private func materializeCustomOrderIfNeeded() -> Bool {
+        guard layout.sort != "custom" else { return true }
+        var candidate = layout
+        let base = layout
+        func reorder(_ members: [String], visible: Set<String>) -> [String] {
+            var sorted = projection.sorted(Array(visible), layout: base, apps: apps).makeIterator()
+            return members.map { visible.contains($0) ? sorted.next()! : $0 }
+        }
+        let folderIDs = Set(candidate.folders.map(\.id))
+        let rootVisible = Set(candidate.order.filter { folderIDs.contains($0) || (apps[$0] != nil && !candidate.hidden.contains($0)) })
+        candidate.order = reorder(candidate.order, visible: rootVisible)
+        candidate.pageStarts = nil
+        for index in candidate.folders.indices {
+            let folder = candidate.folders[index]
+            let visible = Set(folder.apps.filter { apps[$0] != nil && !candidate.hidden.contains($0) })
+            candidate.folders[index].apps = reorder(folder.apps, visible: visible)
+            candidate.folders[index].pageStarts = nil
+        }
+        candidate.sort = "custom"
+        candidate.descending = false
+        do {
+            if candidate != layout { try persist(candidate); layout = candidate; clampPage() }
+            return true
+        } catch {
+            self.error = "保存布局失败：\(error.localizedDescription)"
+            return false
+        }
     }
     func cancelDrag() {
         if !dragging.isEmpty { dragging = [] }

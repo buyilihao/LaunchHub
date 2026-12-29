@@ -9,6 +9,18 @@ import Combine
 final class LauncherWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    // 无边框窗口内多数视图不可成为 first responder，点击这类区域时 AppKit 不会结束文本编辑，
+    // 导致重命名输入框"失焦不保存"；在派发按下事件前主动让出 first responder 以触发失焦提交。
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown || event.type == .otherMouseDown {
+            if let editor = firstResponder as? NSTextView, editor.isFieldEditor,
+            !editor.convert(editor.bounds, to: nil).contains(event.locationInWindow) {
+                makeFirstResponder(nil)
+            }
+        }
+        super.sendEvent(event)
+    }
 }
 
 /// 管理启动台应用生命周期、系统级事件桥接与窗口代理回调。
@@ -31,13 +43,13 @@ final class LauncherWindow: NSWindow {
     var visibilityRevision = 0
     let menuBar = LauncherMenuBar()
     lazy var focus = LauncherFocus(state: { [unowned self] in
-        LauncherFocus.State(visible: self.window.isVisible, hidden: NSApp.isHidden,
+                                           LauncherFocus.State(visible: self.window.isVisible, hidden: NSApp.isHidden,
                             active: NSApp.isActive, launcherIsKey: self.window.isKeyWindow,
                             otherWindowIsKey: NSApp.keyWindow != nil && NSApp.keyWindow !== self.window,
                             hasDialog: self.window.attachedSheet != nil || NSApp.modalWindow != nil)
-    }, activate: { NSApp.activate(ignoringOtherApps: true) },
-       makeKey: { [unowned self] in self.window.makeKeyAndOrderFront(nil) },
-       dismiss: { [unowned self] in self.hide() })
+                                          }, activate: { NSApp.activate(ignoringOtherApps: true) },
+                                   makeKey: { [unowned self] in self.window.makeKeyAndOrderFront(nil) },
+                                   dismiss: { [unowned self] in self.hide() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 启动初期按已保存配置设置 ActivationPolicy，避免 Dock 图标出现短暂闪烁。
@@ -73,52 +85,52 @@ final class LauncherWindow: NSWindow {
         store.dismiss = { [weak self] in self?.hide() }
         store.restoreAfterFailedLaunch = { [weak self] in self?.show() }
         store.onIconStyleChange = { [weak self] style in
-            guard let self else { throw LayoutError.invalid("应用图标服务已停止") }
-            NSApp.applicationIconImage = try self.store.iconPreview(style)
-            self.appliedIconStyle = style
-        }
+                                   guard let self else { throw LayoutError.invalid("应用图标服务已停止") }
+                                   NSApp.applicationIconImage = try self.store.iconPreview(style)
+                                   self.appliedIconStyle = style
+                                  }
         store.onIconStyleSaved = { DistributedNotificationCenter.default().post(name: IconStyle.changed, object: nil) }
         store.onAppearanceChanged = { [weak self] in
-            self?.configureWindow(); self?.configureIcon(); self?.configurePresence(); self?.registerHotkey()
-        }
+                                     self?.configureWindow(); self?.configureIcon(); self?.configurePresence(); self?.registerHotkey()
+                                    }
         store.onShortcutChange = { [weak self] shortcut in
-            guard let self else { throw LayoutError.invalid("快捷键服务已停止") }
-            try self.hotkeys.replace(with: shortcut)
-        }
+                                  guard let self else { throw LayoutError.invalid("快捷键服务已停止") }
+                                  try self.hotkeys.replace(with: shortcut)
+                                 }
         store.prepareApplicationScan = { [weak self] in
-            guard let self else { throw LayoutError.invalid("应用来源监听已停止") }
-            return try self.sourceMonitor.configure(ApplicationSourceConfiguration(layout: self.store.layout),
+                                        guard let self else { throw LayoutError.invalid("应用来源监听已停止") }
+                                        return try self.sourceMonitor.configure(ApplicationSourceConfiguration(layout: self.store.layout),
                                                     knownApplications: Set(self.store.apps.keys)).scan
-        }
+                                       }
     }
 
     /// 配置系统 F4 启动台按键监听；在录制快捷键、设置、整理或重命名等模态场景下忽略触发。
     private func configureSystemLaunchKey() {
         systemLaunchKey.onActivate = { [weak self] in
-            guard let self, !self.store.recordingShortcut, !self.store.settings,
-                  !self.store.reorganizing, self.store.uninstallRequest == nil, !self.store.isRenaming else { return }
-            self.toggle()
-        }
+                                      guard let self, !self.store.recordingShortcut, !self.store.settings,
+                                      !self.store.reorganizing, self.store.uninstallRequest == nil, !self.store.isRenaming else { return }
+                                      self.toggle()
+                                     }
         systemLaunchKey.onFailure = { [weak self] message in
-            self?.store.systemLaunchKeyRunning = false; self?.store.error = message
-        }
+                                     self?.store.systemLaunchKeyRunning = false; self?.store.error = message
+                                    }
         store.onSystemLaunchKeyChange = { [weak self] enabled in
-            guard let self else { throw LayoutError.invalid("系统 F4 键服务已停止") }
-            defer { self.store.systemLaunchKeyRunning = self.systemLaunchKey.isRunning }
-            try self.systemLaunchKey.setEnabled(enabled)
-        }
+                                         guard let self else { throw LayoutError.invalid("系统 F4 键服务已停止") }
+                                         defer { self.store.systemLaunchKeyRunning = self.systemLaunchKey.isRunning }
+                                         try self.systemLaunchKey.setEnabled(enabled)
+                                        }
         do { try store.onSystemLaunchKeyChange?(store.layout.systemLaunchKey) }
         catch { store.error = error.localizedDescription }
     }
 
     private func installObservers() {
         cornerObservation = store.$layout.map(\.hotCorner).removeDuplicates().sink { [weak self] corner in
-            self?.corner.configure(corner)
-        }
+                                                                                    self?.corner.configure(corner)
+                                                                                   }
         sourceObservation = store.$layout.map(ApplicationSourceConfiguration.init).removeDuplicates().sink { [weak self] _ in
-            // @Published 会在属性赋值前触发，延后到下一轮主队列再读取已提交的 layout；直接扫描则同步配置监听器。
-            DispatchQueue.main.async { self?.sourcesChanged() }
-        }
+                                                                                                            // @Published 会在属性赋值前触发，延后到下一轮主队列再读取已提交的 layout；直接扫描则同步配置监听器。
+                                                                                                            DispatchQueue.main.async { self?.sourcesChanged() }
+                                                                                                           }
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(volumesChanged), name: name, object: nil)
         }

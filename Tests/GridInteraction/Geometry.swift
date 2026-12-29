@@ -16,8 +16,12 @@ extension GridInteractionChecks {
         try check(pageLayout.frame(at: 2).maxX == 600 && pageLayout.frame(at: 3).origin == CGPoint(x: 0, y: 100), "分页网格保持列间距和换行位置")
         try check(pageLayout.frame(at: 4).width == pageLayout.frame(at: 0).width, "末行不足一行也不能拉宽图标单元")
         let iconRect = CGRect(x: 100, y: 200, width: 100, height: 100)
-        try check(AppArtwork.thumbnailFrame(index: 0, in: iconRect) == CGRect(x: 109, y: 209, width: 26, height: 26), "拖入落点与文件夹首个缩略图一致")
-        try check(AppArtwork.thumbnailFrame(index: 8, in: iconRect) == CGRect(x: 165, y: 265, width: 26, height: 26), "第九个缩略图落点正确")
+        let firstThumb = AppArtwork.thumbnailFrame(index: 0, in: iconRect)
+        try check(abs(firstThumb.minX - 117.2) < 0.001 && abs(firstThumb.minY - 217.2) < 0.001 && abs(firstThumb.width - 20.8) < 0.001,
+                  "拖入落点与文件夹首个缩略图一致")
+        let ninthThumb = AppArtwork.thumbnailFrame(index: 8, in: iconRect)
+        try check(abs(ninthThumb.minX - 162) < 0.001 && abs(ninthThumb.minY - 262) < 0.001 && abs(ninthThumb.width - 20.8) < 0.001,
+                  "第九个缩略图落点正确")
         try check(AppArtwork.thumbnailFrame(index: 9, in: iconRect).size == .zero, "不在预览中的成员缩入文件夹中心")
         let viewport = CGRect(x: 0, y: 0, width: 800, height: 500)
         let pageClip = PageViewportClip(verticalOverflow: FolderDropAppearance.verticalOverflow(iconSize: 120)).path(in: viewport)

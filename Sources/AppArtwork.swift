@@ -97,9 +97,9 @@ import AppKit
         // 超出 3×3 可见预览的成员向中心点收束消失。
         guard index < 9 else { return CGRect(x: frame.midX, y: frame.midY, width: 0, height: 0) }
         let slot = index
-        return CGRect(x: frame.minX + frame.width * CGFloat(9 + (slot % 3) * 28) / 100,
-                      y: frame.minY + frame.height * CGFloat(9 + (slot / 3) * 28) / 100,
-                      width: frame.width * 0.26, height: frame.height * 0.26)
+        return CGRect(x: frame.minX + frame.width * CGFloat(172 + (slot % 3) * 224) / 1000,
+                              y: frame.minY + frame.height * CGFloat(172 + (slot / 3) * 224) / 1000,
+                              width: frame.width * 0.208, height: frame.height * 0.208)
     }
     /// 合成 2x 分辨率的半透明圆角文件夹图标，最多绘制前 9 个应用缩略图。
     static func folder(icons: [NSImage?]) -> NSImage {
@@ -114,8 +114,9 @@ import AppKit
         }
         ctx.scaleBy(x: scale, y: scale)
         ctx.interpolationQuality = .high
-        let background = CGPath(roundedRect: CGRect(x: 0, y: 0, width: 100, height: 100),
-                                cornerWidth: 23, cornerHeight: 23, transform: nil)
+        // 内容区收束到画布 80%（每侧留白 10pt），与应用图标（ICNS 图形约占画布 80%）的视觉尺寸保持一致。
+        let background = CGPath(roundedRect: CGRect(x: 10, y: 10, width: 80, height: 80),
+                                cornerWidth: 18.4, cornerHeight: 18.4, transform: nil)
         ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 0.18)
         ctx.addPath(background)
         ctx.fillPath()
@@ -124,8 +125,8 @@ import AppKit
             guard let icon else { continue }
             var proposed = NSRect(x: 0, y: 0, width: 26, height: 26)
             guard let cgImage = icon.cgImage(forProposedRect: &proposed, context: nil, hints: hints) else { continue }
-            let x = CGFloat(9 + (index % 3) * 28), y = CGFloat(65 - (index / 3) * 28)
-            ctx.draw(cgImage, in: CGRect(x: x, y: y, width: 26, height: 26))
+            let x = 10 + CGFloat(9 + (index % 3) * 28) * 0.8, y = 10 + CGFloat(65 - (index / 3) * 28) * 0.8
+            ctx.draw(cgImage, in: CGRect(x: x, y: y, width: 20.8, height: 20.8))
         }
         guard let rendered = ctx.makeImage() else { return NSImage(size: NSSize(width: 100, height: 100)) }
         return NSImage(cgImage: rendered, size: NSSize(width: 100, height: 100))
@@ -136,9 +137,9 @@ import AppKit
         guard let cgImage = image.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { throw LayoutError.invalid("无法解码应用图标") }
         var pixels = [UInt8](repeating: 0, count: 32 * 32 * 4)
         try pixels.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(data: buffer.baseAddress, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw LayoutError.invalid("无法创建图标颜色分析上下文") }
-            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 32, height: 32))
-        }
+                                           guard let context = CGContext(data: buffer.baseAddress, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw LayoutError.invalid("无法创建图标颜色分析上下文") }
+                                           context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+                                          }
         for index in stride(from: 0, to: pixels.count, by: 4) where pixels[index + 3] > 0 {
             let alpha = Int(pixels[index + 3])
             for component in 0..<3 { pixels[index + component] = UInt8(min(255, Int(pixels[index + component]) * 255 / alpha)) }

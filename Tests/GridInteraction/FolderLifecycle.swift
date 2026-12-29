@@ -8,7 +8,7 @@ extension GridInteractionChecks {
         let url = directory.appendingPathComponent("folder-lifecycle.json")
         let store = Store(stateURL: url)
         let folder = Folder(id: "lifecycle", name: "分组", apps: [paths[6], paths[7]])
-        var original = Layout(); original.columns = 3; original.rows = 2
+        var original = Layout(); original.columns = 3; original.rows = 2; original.sort = "custom"
         original.order = Array(paths.prefix(6)) + [folder.id] + Array(paths.suffix(4))
         original.pageStarts = [folder.id]; original.folders = [folder]
         store.apps = apps; store.layout = original; store.page = 1

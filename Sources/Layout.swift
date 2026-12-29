@@ -1,5 +1,5 @@
 // 启动台持久化布局数据模型与结构变更规则：定义 Layout、Folder、分页返回策略及拖拽意图。
-// 负责 v1/v2 向后兼容解码、结构不变量校验以及分组、移动与放置变换。
+// 负责 v1/v2/v3 向后兼容解码、结构不变量校验以及分组、移动与放置变换。
 
 import Foundation
 
@@ -24,9 +24,9 @@ struct Folder: Codable, Identifiable, Equatable {
     var apps: [String]
     var pageStarts: [String]? = nil
 }
-/// 启动台完整配置与网格布局模型（v2），同时作为 JSON 持久化与备份交换格式。
+/// 启动台完整配置与网格布局模型（v3），同时作为 JSON 持久化与备份交换格式。
 struct Layout: Codable, Equatable {
-    var version = 2
+    var version = 3
     var order: [String] = []
     var pageStarts: [String]? = nil
     var folders: [Folder] = []
@@ -42,7 +42,7 @@ struct Layout: Codable, Equatable {
     var showHiddenInSearch = false
     var resetPage = true
     var resetPageDelay = 0
-    var sort = "custom"
+    var sort = "name"
     var descending = false
     var sources: [String] = []
     var disabledSources: Set<String> = []
@@ -64,7 +64,7 @@ struct Layout: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let sourceVersion = try values.decode(Int.self, forKey: .version)
-        guard sourceVersion == 1 || sourceVersion == 2 else { throw LayoutError.invalid("不支持的备份版本：\(sourceVersion)") }
+        guard sourceVersion == 1 || sourceVersion == 2 || sourceVersion == 3 else { throw LayoutError.invalid("不支持的备份版本：\(sourceVersion)") }
         order = try values.decode([String].self, forKey: .order)
         pageStarts = try values.decodeIfPresent([String].self, forKey: .pageStarts)
         folders = try values.decode([Folder].self, forKey: .folders)
@@ -89,32 +89,42 @@ struct Layout: Codable, Equatable {
         // 手势功能上线前创建的布局不启用全局触控监听。
         pinchMode = try values.decodeIfPresent(PinchMode.self, forKey: .pinchMode) ?? .off
         iconStyle = try values.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? .classic
-        sort = try values.decode(String.self, forKey: .sort)
-        descending = try values.decode(Bool.self, forKey: .descending)
+        let decodedSort = try values.decode(String.self, forKey: .sort)
+        let decodedDescending = try values.decode(Bool.self, forKey: .descending)
         sources = try values.decode([String].self, forKey: .sources)
         // 早期布局默认扫描全部自定义来源。
         disabledSources = values.contains(.disabledSources) ? try values.decode(Set<String>.self, forKey: .disabledSources) : []
         hotCorner = try values.decode(String.self, forKey: .hotCorner)
         screen = try values.decode(String.self, forKey: .screen)
-        background = try values.decode(String.self, forKey: .background)
+        let decodedBackground = try values.decode(String.self, forKey: .background)
         dimming = try values.decode(Double.self, forKey: .dimming)
+        // v3 起移除排序方式与毛玻璃选项：旧布局统一迁移为按名称排序加系统应用优先、系统壁纸背景。
+        if sourceVersion < 3 {
+            sort = "name"
+            descending = false
+            background = "wallpaper"
+        } else {
+            sort = decodedSort
+            descending = decodedDescending
+            background = decodedBackground
+        }
         shortcut = try values.decode(String.self, forKey: .shortcut)
-        if sourceVersion == 2 {
+        if sourceVersion >= 2 {
             customShortcut = try values.decodeIfPresent(KeyShortcut.self, forKey: .customShortcut)
             showMenuBarIcon = try values.decode(Bool.self, forKey: .showMenuBarIcon)
             showDockIcon = try values.decode(Bool.self, forKey: .showDockIcon)
         }
         // v1 版本同时显示菜单栏与 Dock 图标且无自定义快捷键，迁移时保留该行为。
         if sourceVersion == 1 { showDockIcon = true }
-        version = 2
+        version = 3
     }
 
     /// 校验参数合法性与结构不变量（无重复、无嵌套文件夹、应用路径为绝对路径且分页边界有效）。
     func validated() throws -> Layout {
-        guard version == 2 else { throw LayoutError.invalid("不支持的备份版本：\(version)") }
+        guard version == 3 else { throw LayoutError.invalid("不支持的备份版本：\(version)") }
         guard (3...12).contains(columns), (2...8).contains(rows), (40...140).contains(iconSize), (0...0.8).contains(dimming),
               ["custom", "name", "added", "used"].contains(sort), ["off", "tl", "tr", "bl", "br"].contains(hotCorner),
-              ScreenTarget(rawValue: screen) != nil, ["glass", "wallpaper"].contains(background),
+              ScreenTarget(rawValue: screen) != nil, background == "wallpaper",
               ["optionSpace", "controlSpace", "f4", "off", "custom"].contains(shortcut) else { throw LayoutError.invalid("备份包含无效设置") }
         if let customShortcut { _ = try customShortcut.validated() }
         guard PageReturnPolicy(rawValue: resetPageDelay) != nil, resetPageDelay >= 0 else { throw LayoutError.invalid("返回首页的等待时间无效") }

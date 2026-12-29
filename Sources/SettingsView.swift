@@ -34,7 +34,7 @@ struct SettingsView: View {
                                 }
                             }
                             LabeledContent("图标大小") { AppearanceSlider(store: store, field: .iconSize) }
-                            Picker("背景", selection: binding(\.background)) { Text("毛玻璃").tag("glass"); Text("模糊壁纸").tag("wallpaper") }
+                            LabeledContent("背景", value: "系统壁纸")
                             LabeledContent("背景深度") { AppearanceSlider(store: store, field: .dimming) }
                             Toggle("隐藏应用名称", isOn: binding(\.hideNames))
                             Toggle("显示菜单栏图标", isOn: binding(\.showMenuBarIcon))
@@ -95,7 +95,9 @@ struct SettingsView: View {
                             Text("⌘ 单击多选；拖拽调整顺序或归组。方向键选择应用，Return 打开，Esc 返回。").font(.callout).foregroundStyle(.secondary)
                         } else if tab == "apps" {
                             Section("应用来源") {
-                                Text("/Applications"); Text("/System/Applications"); Text("~/Applications")
+                                ForEach(SourceSelection.defaultRoots, id: \.self) { path in
+                                    Text(displayPath(path))
+                                }
                                 ForEach(store.layout.sources, id: \.self) { path in
                                     HStack {
                                         Toggle(isOn: Binding(get: { !store.layout.disabledSources.contains(path) }, set: { store.setSourceEnabled(path, enabled: $0) })) {
@@ -128,6 +130,10 @@ struct SettingsView: View {
             .alert("操作失败", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                 Button("好") { store.error = nil }
             } message: { Text(store.error ?? "") }
+    }
+    private func displayPath(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path == home || path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 }
 

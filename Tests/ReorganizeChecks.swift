@@ -70,7 +70,7 @@ import AppKit
         }
         precondition(!requested.contains(ids[1]) && !requested.contains(ids[2]), "关闭内部排序不请求文件夹成员")
         options.sortFolderContents = true
-        var explicit = Layout(); explicit.order = Array(ids.prefix(5)); explicit.pageStarts = [ids[2]]
+        var explicit = Layout(); explicit.order = Array(ids.prefix(5)); explicit.pageStarts = [ids[2]]; explicit.sort = "custom"
         var explicitOptions = ArrangeOptions(); explicitOptions.pages = [1]; explicitOptions.sort = .name
         let explicitSorted = try explicit.reorganized(options: explicitOptions, displayed: explicit.order, metadata: metadata)
         precondition(explicitSorted.displayPages(explicitSorted.order) == [Array(ids[0..<2]), Array(ids[2..<5].reversed())], "整理导入的第二页不能触碰第一短页")

@@ -112,7 +112,7 @@ import Foundation
         oldSchema.removeValue(forKey: "customShortcut"); oldSchema.removeValue(forKey: "showMenuBarIcon"); oldSchema.removeValue(forKey: "showDockIcon")
         let migrated = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         var expectedMigration = layout; expectedMigration.showDockIcon = true
-        precondition(migrated == expectedMigration && migrated.version == 2, "v1迁移应完整保留布局和原有图标可见行为")
+        precondition(migrated == expectedMigration && migrated.version == 3 && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局并规范为默认排序与系统壁纸")
         oldSchema["version"] = 2
         do { _ = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)); fatalError("v2缺失必需字段不得静默补齐") } catch DecodingError.keyNotFound { }
         var withShortcut = layout

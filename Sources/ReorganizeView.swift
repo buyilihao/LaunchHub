@@ -1,4 +1,4 @@
-// 布局整理弹窗视图（SwiftUI）：收集排序规则、分组策略与页面范围并提交给 Store.reorganize。
+// 布局整理弹窗视图（SwiftUI）：固定按名称排序并默认系统应用在前，收集分组策略与页面范围并提交给 Store.reorganize。
 
 import SwiftUI
 
@@ -7,7 +7,12 @@ struct ReorganizeView: View {
     @ObservedObject var store: Store
     let displayed: [String]
     let currentPage: Int
-    @State private var options = ArrangeOptions()
+    @State private var options: ArrangeOptions = {
+        var options = ArrangeOptions()
+        options.sort = .name
+        options.apple = .first
+        return options
+    }()
     @State private var scope = "current"
     @State private var selected: Set<Int> = []
     @State private var message: String?
@@ -16,12 +21,8 @@ struct ReorganizeView: View {
         VStack(spacing: 16) {
             Text("整理布局").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .leading)
             Form {
-                Picker("排序方式", selection: $options.sort) { ForEach(ArrangeSort.allCases) { Text($0.title).tag($0) } }
-                if options.sort != .current {
-                    Picker("顺序", selection: $options.descending) { Text(orderTitle(reverse: false)).tag(false); Text(orderTitle(reverse: true)).tag(true) }.pickerStyle(.segmented)
-                    if !options.ungroup { Toggle("同时排序文件夹内应用", isOn: $options.sortFolderContents) }
-                }
-                Picker("Apple 应用位置", selection: $options.apple) { Text("与其他应用混排").tag(Placement.mixed); Text("其他应用前").tag(Placement.first); Text("其他应用后").tag(Placement.last) }
+                if !options.ungroup { Toggle("同时排序文件夹内应用", isOn: $options.sortFolderContents) }
+                Picker("系统应用位置", selection: $options.apple) { Text("与其他应用混排").tag(Placement.mixed); Text("其他应用前").tag(Placement.first); Text("其他应用后").tag(Placement.last) }
                 Toggle("解散所有分组", isOn: $options.ungroup)
                 if !options.ungroup { Picker("文件夹位置", selection: $options.folders) { Text("与应用混排").tag(Placement.mixed); Text("应用之前").tag(Placement.first); Text("应用之后").tag(Placement.last) } }
                 Picker("应用到", selection: $scope) { Text("当前页面（\(currentPage + 1)）").tag("current"); Text("全部页面").tag("all"); Text("所选页面").tag("selected") }
@@ -42,15 +43,6 @@ struct ReorganizeView: View {
                 Button("重新整理") { apply() }.keyboardShortcut(.defaultAction).disabled(displayed.isEmpty || (scope == "selected" && selected.isEmpty))
             }
         }.padding(24).frame(width: 590, height: scope == "selected" ? 650 : 550)
-    }
-    func orderTitle(reverse: Bool) -> String {
-        switch options.sort {
-        case .current: return "当前顺序"
-        case .name: return reverse ? "Z → A" : "A → Z"
-        case .color: return reverse ? "白色 → 红色" : "红色 → 白色"
-        case .added: return reverse ? "最早添加" : "最近添加"
-        case .used: return reverse ? "最久未用" : "最近使用"
-        }
     }
     func apply() {
         var request = options

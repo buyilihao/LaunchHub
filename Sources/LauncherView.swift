@@ -35,7 +35,7 @@ struct LauncherView: View {
                                       recordRootTiles: store.openFolder == nil && store.query.isEmpty)
         return GeometryReader { geometry in
             ZStack {
-                LauncherBackgroundView(mode: store.layout.background, screen: store.presentationScreen,
+                LauncherBackgroundView(screen: store.presentationScreen,
                                        presented: store.presented, dimming: store.dimming, store: store)
                 FolderMotion(target: currentPresentation, sourceFrame: { hitGeometry.rootTiles[$0] },
                              animate: !reduceMotion && store.presented, presented: store.presented,

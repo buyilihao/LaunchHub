@@ -1,16 +1,10 @@
-// 启动台背景视图与预模糊壁纸渲染管线：负责毛玻璃（NSVisualEffectView）与模糊壁纸模式切换。
+// 启动台背景视图与预模糊壁纸渲染管线：始终使用系统桌面壁纸。
 // 壁纸在后台线程降采样并预渲染高斯模糊，避免转场动画期间逐帧执行实时模糊着色器。
 
 import SwiftUI
 import AppKit
 import CoreImage
 import ImageIO
-
-/// 封装全屏材质的 NSVisualEffectView，用于毛玻璃模式及壁纸未就绪时的回退背景。
-struct Glass: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView { let view = NSVisualEffectView(); view.material = .fullScreenUI; view.blendingMode = .behindWindow; view.state = .active; return view }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
 
 /// 在主线程之外一次性渲染降采样、边缘钳位且预模糊的壁纸位图，
 /// 使动画过程无需逐帧执行实时 28pt 模糊着色器。
@@ -166,9 +160,8 @@ enum WallpaperBlurRenderer {
     }
 }
 
-/// 承载预模糊不透明壁纸或 Glass 回退层，避免在不透明壁纸下常驻窗口后方的 NSVisualEffectView。
+/// 承载预模糊不透明壁纸；未就绪时以纯黑占位，避免窗口透出桌面或额外材质层。
 struct LauncherBackgroundView: View {
-    let mode: String
     let screen: NSScreen?
     let presented: Bool
     let dimming: Double
@@ -176,13 +169,10 @@ struct LauncherBackgroundView: View {
     @StateObject private var wallpaper = BlurredWallpaperController()
 
     var body: some View {
-        let wantsWallpaper = mode == "wallpaper"
         GeometryReader { geometry in
             ZStack {
-                if !wantsWallpaper || wallpaper.image == nil {
-                    Glass()
-                }
-                if wantsWallpaper, let image = wallpaper.image {
+                Color.black
+                if let image = wallpaper.image {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
@@ -191,21 +181,21 @@ struct LauncherBackgroundView: View {
                 }
                 Color.black.opacity(dimming)
             }
-            .onChange(of: wantsWallpaper ? screen : nil, initial: true) { _, current in
+            .onChange(of: screen, initial: true) { _, current in
                 wallpaper.update(screen: current, presented: presented, size: geometry.size)
             }
             .onChange(of: presented, initial: true) { _, visible in
-                wallpaper.update(screen: wantsWallpaper ? screen : nil, presented: visible, size: geometry.size)
+                wallpaper.update(screen: screen, presented: visible, size: geometry.size)
             }
             .onChange(of: geometry.size, initial: true) { _, size in
-                wallpaper.update(screen: wantsWallpaper ? screen : nil, presented: presented, size: size)
+                wallpaper.update(screen: screen, presented: presented, size: size)
             }
             // 即使已移出屏幕的 hosting view 推迟下一次 body 更新，可见性变化仍能触达缓存；上述合并更新是幂等的。
             .onReceive(store.$presented.removeDuplicates()) { visible in
-                wallpaper.update(screen: wantsWallpaper ? store.presentationScreen : nil, presented: visible, size: geometry.size)
+                wallpaper.update(screen: store.presentationScreen, presented: visible, size: geometry.size)
             }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)) { _ in
-                wallpaper.invalidate(screen: wantsWallpaper ? store.presentationScreen : nil, presented: store.presented, size: geometry.size)
+                wallpaper.invalidate(screen: store.presentationScreen, presented: store.presented, size: geometry.size)
             }
         }
         .ignoresSafeArea()

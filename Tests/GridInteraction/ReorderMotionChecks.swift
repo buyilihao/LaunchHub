@@ -22,7 +22,7 @@ extension GridInteractionChecks {
 
         let url = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("reorder-layout.json")
         let store = Store(stateURL: url); store.apps = apps; store.layout.order = ids
-        store.layout.columns = 3; store.layout.rows = 2
+        store.layout.columns = 3; store.layout.rows = 2; store.layout.sort = "custom"
         let original = store.layout
         store.dragging = [ids[0]]; store.dropIntent = .after(ids[3], nil)
         let candidate = try original.applyingDrop(store.dragging, intent: store.dropIntent!)

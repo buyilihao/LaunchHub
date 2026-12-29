@@ -1,4 +1,5 @@
 # Build outputs and release containers
+.openidea/***
 build/
 /dist/
 .build/

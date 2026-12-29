@@ -163,7 +163,7 @@ import Combine
         let store = Store(stateURL: root.appendingPathComponent("projection.json"))
         let ids = (0..<14).map { "/Applications/Perf\($0).app" }
         store.apps = Dictionary(uniqueKeysWithValues: ids.map { ($0, Application(id:$0, name:$0, icon:NSImage(), searchText:$0)) })
-        store.layout.order = ids; store.layout.columns=3; store.layout.rows=2
+        store.layout.order = ids; store.layout.columns=3; store.layout.rows=2; store.layout.sort="custom"
         try check(store.visible == ids && store.displayedPages.count == 3, "initial projection")
         store.page=2
         try check(store.currentItems == Array(ids.suffix(2)), "page change reads cached membership with new page")

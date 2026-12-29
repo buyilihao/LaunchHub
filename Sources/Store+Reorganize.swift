@@ -22,7 +22,7 @@ extension Store {
                 if let app = self.apps[id] {
                     metadata[id] = ArrangeMetadata(
                         name: self.name(id),
-                        isApple: options.apple == .mixed ? nil : Bundle(path: id)?.bundleIdentifier?.hasPrefix("com.apple.") == true,
+                        isApple: options.apple == .mixed ? nil : app.isSystemApplication,
                         added: app.added,
                         used: self.layout.lastOpened[id],
                         color: options.sort == .color ? try self.arrangementColors.value(for: id, image: app.icon, modified: app.iconModified, revision: app.iconRevision) : nil)

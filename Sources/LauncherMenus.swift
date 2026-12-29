@@ -1,4 +1,4 @@
-// 启动台全局主菜单与图块上下文菜单：汇总排序、视图切换、布局备份及单个应用/文件夹操作。
+// 启动台全局主菜单与图块上下文菜单：汇总视图切换、布局备份及单个应用/文件夹操作。
 // 菜单项仅将用户指令转发给 Store 与 LauncherActions，不持有独立业务状态。
 
 import SwiftUI
@@ -9,12 +9,6 @@ struct LauncherMainMenu: View {
     @ObservedObject var store: Store
     var body: some View {
         Button("设置…") { store.settings = true }
-        Menu("排序方式") {
-            ForEach([("custom", "自定义"), ("name", "名称"), ("added", "添加日期"), ("used", "上次使用")], id: \.0) { value, title in
-                Button((store.layout.sort == value ? "✓ " : "") + title) { store.change { $0.sort = value } }
-            }
-            Divider(); Toggle("倒序", isOn: Binding(get: { store.layout.descending }, set: { value in store.change { $0.descending = value } }))
-        }
         Button(store.layout.fullscreen ? "切换到窗口" : "切换到全屏") { store.change { $0.fullscreen.toggle() }; store.onAppearanceChanged?() }
         Button(store.layout.scrolling ? "分页浏览" : "滚动浏览") { store.change { $0.scrolling.toggle() } }
         Divider()

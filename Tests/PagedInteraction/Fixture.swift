@@ -12,7 +12,7 @@ import SwiftUI
         // SwiftUI only materializes its accessibility tree when a client needs it.
         NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         let store = Store(stateURL: root.appendingPathComponent("layout.json"))
-        store.layout.columns = 3; store.layout.rows = 2; store.layout.fullscreen = false
+        store.layout.columns = 3; store.layout.rows = 2; store.layout.fullscreen = false; store.layout.sort = "custom"
         let paths = (0..<18).map { "/Applications/PageFixture\($0).app" }
         store.layout.order = paths
         store.apps = Dictionary(uniqueKeysWithValues: paths.map { ($0, Application(id: $0, name: URL(fileURLWithPath: $0).lastPathComponent, icon: NSImage(size: NSSize(width: 64, height: 64)), searchText: $0)) })

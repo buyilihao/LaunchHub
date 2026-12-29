@@ -10,7 +10,7 @@ extension GridInteractionChecks {
                 let url = root.appendingPathComponent("tail-\(inFolder)-\(firstCount).json")
                 let store = Store(stateURL: url)
                 store.apps = apps; store.presented = true
-                store.layout.columns = 3; store.layout.rows = 2
+                store.layout.columns = 3; store.layout.rows = 2; store.layout.sort = "custom"
                 let members = Array(paths.prefix(8))
                 let folder = Folder(name: "末尾拖入", apps: members, pageStarts: [members[firstCount]])
                 if inFolder {

@@ -82,36 +82,36 @@ extension AppDelegate {
         focus.begin()
         updateSystemPresentation(force: true)
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.visibilityRevision == revision else { return }
-            if self.focus.requested, self.window.isVisible, !NSApp.isHidden {
-                if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
-                if !self.window.isKeyWindow, self.window.attachedSheet == nil, NSApp.modalWindow == nil {
-                    self.window.makeKeyAndOrderFront(nil)
-                }
-                self.updateSystemPresentation(force: true)
-            }
-            if !self.store.presented { self.store.presented = true }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.24
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                self.window.animator().alphaValue = 1
-            }
-        }
+                                  guard let self, self.visibilityRevision == revision else { return }
+                                  if self.focus.requested, self.window.isVisible, !NSApp.isHidden {
+                                      if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+                                      if !self.window.isKeyWindow, self.window.attachedSheet == nil, NSApp.modalWindow == nil {
+                                          self.window.makeKeyAndOrderFront(nil)
+                                      }
+                                      self.updateSystemPresentation(force: true)
+                                  }
+                                  if !self.store.presented { self.store.presented = true }
+                                  NSAnimationContext.runAnimationGroup { context in
+                                                  context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.24
+                                                  context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                                                  self.window.animator().alphaValue = 1
+                                                 }
+                                 }
         // 安装包 postinstall 拉起应用时，Installer 可能尚未完全退场导致激活滞后。
         // 仅在仍处于请求显示且未被隐藏时补发激活与菜单栏同步，不抢夺其他应用或弹窗焦点。
         for delay in [0.15, 0.45] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.visibilityRevision == revision, self.focus.requested,
-                      self.window.isVisible, !NSApp.isHidden else { return }
-                let hadDialog = self.window.attachedSheet != nil || NSApp.modalWindow != nil
-                if !NSApp.isActive {
-                    NSApp.activate(ignoringOtherApps: true)
-                    if !hadDialog { self.window.makeKeyAndOrderFront(nil) }
-                }
-                if !self.menuBar.hidden || delay == 0.15 {
-                    self.updateSystemPresentation(force: true)
-                }
-            }
+                                                                     guard let self, self.visibilityRevision == revision, self.focus.requested,
+                                                                     self.window.isVisible, !NSApp.isHidden else { return }
+                                                                     let hadDialog = self.window.attachedSheet != nil || NSApp.modalWindow != nil
+                                                                     if !NSApp.isActive {
+                                                                         NSApp.activate(ignoringOtherApps: true)
+                                                                         if !hadDialog { self.window.makeKeyAndOrderFront(nil) }
+                                                                     }
+                                                                     if !self.menuBar.hidden || delay == 0.15 {
+                                                                         self.updateSystemPresentation(force: true)
+                                                                     }
+                                                                    }
         }
         NotificationCenter.default.post(name: .launcherShown, object: nil)
     }
@@ -126,15 +126,15 @@ extension AppDelegate {
         if store.presented { store.presented = false }
         store.updateModifiers([]); store.cancelDrag(); store.recordHidden()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.16
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            window.animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.visibilityRevision == revision else { return }
-                self.window.orderOut(nil)
-            }
-        }
+                                              context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.16
+                                              context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                                              window.animator().alphaValue = 0
+                                             } completionHandler: { [weak self] in
+                              MainActor.assumeIsolated {
+                                  guard let self, self.visibilityRevision == revision else { return }
+                                  self.window.orderOut(nil)
+                              }
+                             }
     }
 
     func toggle() { window.isVisible && store.presented && NSApp.isActive ? hide() : show() }
@@ -176,6 +176,15 @@ extension AppDelegate {
     }
 
     func applicationDidHide(_ notification: Notification) { updateSystemPresentation() }
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { show(); return true }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // 模态场景（设置、录制快捷键、整理、重命名、弹窗等）下保持原有唤起语义，不做显隐切换。
+        let hasModalTask = store.recordingShortcut || store.settings || store.reorganizing
+        || store.uninstallRequest != nil || store.isRenaming
+        || window.attachedSheet != nil || NSApp.modalWindow != nil
+        if hasModalTask { show(); return true }
+        // Dock 图标二次点击切换：启动台已呈现且应用处于前台时收起窗口回到桌面，否则唤起。
+        toggle()
+        return false
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
