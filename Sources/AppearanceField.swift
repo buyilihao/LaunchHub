@@ -14,7 +14,7 @@ enum AppearanceField: Hashable {
     var range: ClosedRange<Double> {
         switch self {
         case .iconSize: return 40...140
-        case .dimming: return 0...0.8
+        case .dimming: return 0...0.5
         }
     }
 }

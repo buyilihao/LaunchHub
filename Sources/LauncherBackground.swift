@@ -10,6 +10,11 @@ import ImageIO
 /// 使动画过程无需逐帧执行实时 28pt 模糊着色器。
 enum WallpaperBlurRenderer {
     static let blurRadius: CGFloat = 28
+
+    /// 背景深度同时驱动模糊强度：0 保持原壁纸，达到深度上限时为完整模糊。
+    static func blurRadius(forDimming dimming: Double) -> CGFloat {
+        blurRadius * CGFloat(min(max(dimming / AppearanceField.dimming.range.upperBound, 0), 1))
+    }
     private static let context = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
 
     /// 按目标视口尺寸降采样解码壁纸缩略图，再交由 Core Image 执行裁切与模糊。
@@ -73,11 +78,13 @@ enum WallpaperBlurRenderer {
         let url: URL
         let width: Int
         let height: Int
+        let blur: Int
     }
     @Published private(set) var image: NSImage?
     private var lastScreen: NSScreen?
     private var lastPresented = false
     private var lastSize = CGSize.zero
+    private var lastBlur: CGFloat = 0
     private var resolvedURL: URL?
     private var renderedKey: RenderKey?
     private var inFlightKey: RenderKey?
@@ -89,7 +96,7 @@ enum WallpaperBlurRenderer {
         self.resolve = resolve
     }
 
-    func update(screen: NSScreen?, presented: Bool, size: CGSize) {
+    func update(screen: NSScreen?, presented: Bool, size: CGSize, blur: CGFloat) {
         guard let screen else {
             clear()
             lastPresented = presented
@@ -100,10 +107,11 @@ enum WallpaperBlurRenderer {
         lastScreen = screen
         lastPresented = presented
         lastSize = size
+        lastBlur = blur
         refreshIfVisible()
     }
 
-    func invalidate(screen: NSScreen?, presented: Bool, size: CGSize) {
+    func invalidate(screen: NSScreen?, presented: Bool, size: CGSize, blur: CGFloat) {
         guard let screen else {
             clear()
             lastPresented = presented
@@ -113,6 +121,7 @@ enum WallpaperBlurRenderer {
         lastScreen = screen
         lastPresented = presented
         lastSize = size
+        lastBlur = blur
         dirty = true
         refreshIfVisible()
     }
@@ -140,16 +149,19 @@ enum WallpaperBlurRenderer {
             if image != nil { image = nil }
             return
         }
-        // 按 4pt 量化视口尺寸以抑制细微变化导致的重复渲染，通过 generation 丢弃过期异步结果。
+        // 按 4pt 量化视口尺寸、2pt 量化模糊半径以抑制细微变化导致的重复渲染，通过 generation 丢弃过期异步结果。
+        let blur = CGFloat(Int((lastBlur / 2).rounded()) * 2)
         let key = RenderKey(url: url, width: Int((lastSize.width / 4).rounded()) * 4,
-                            height: Int((lastSize.height / 4).rounded()) * 4)
+                            height: Int((lastSize.height / 4).rounded()) * 4, blur: Int(blur))
         guard renderedKey != key, inFlightKey != key else { return }
         inFlightKey = key
         generation &+= 1
         let token = generation
         let targetSize = lastSize
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let rendered = WallpaperBlurRenderer.render(url: url, targetSize: targetSize)
+            // 深度为 0 时不做模糊与降采样，直接展示原始壁纸。
+            let rendered = blur <= 0 ? NSImage(contentsOf: url)
+                : WallpaperBlurRenderer.render(url: url, targetSize: targetSize, blurRadius: blur)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.generation == token else { return }
                 self.inFlightKey = nil
@@ -168,6 +180,8 @@ struct LauncherBackgroundView: View {
     let store: Store
     @StateObject private var wallpaper = BlurredWallpaperController()
 
+    private var blur: CGFloat { WallpaperBlurRenderer.blurRadius(forDimming: dimming) }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -182,20 +196,23 @@ struct LauncherBackgroundView: View {
                 Color.black.opacity(dimming)
             }
             .onChange(of: screen, initial: true) { _, current in
-                wallpaper.update(screen: current, presented: presented, size: geometry.size)
+                wallpaper.update(screen: current, presented: presented, size: geometry.size, blur: blur)
             }
             .onChange(of: presented, initial: true) { _, visible in
-                wallpaper.update(screen: screen, presented: visible, size: geometry.size)
+                wallpaper.update(screen: screen, presented: visible, size: geometry.size, blur: blur)
             }
             .onChange(of: geometry.size, initial: true) { _, size in
-                wallpaper.update(screen: screen, presented: presented, size: size)
+                wallpaper.update(screen: screen, presented: presented, size: size, blur: blur)
+            }
+            .onChange(of: blur) { _, radius in
+                wallpaper.update(screen: screen, presented: presented, size: geometry.size, blur: radius)
             }
             // 即使已移出屏幕的 hosting view 推迟下一次 body 更新，可见性变化仍能触达缓存；上述合并更新是幂等的。
             .onReceive(store.$presented.removeDuplicates()) { visible in
-                wallpaper.update(screen: store.presentationScreen, presented: visible, size: geometry.size)
+                wallpaper.update(screen: store.presentationScreen, presented: visible, size: geometry.size, blur: blur)
             }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)) { _ in
-                wallpaper.invalidate(screen: store.presentationScreen, presented: store.presented, size: geometry.size)
+                wallpaper.invalidate(screen: store.presentationScreen, presented: store.presented, size: geometry.size, blur: blur)
             }
         }
         .ignoresSafeArea()

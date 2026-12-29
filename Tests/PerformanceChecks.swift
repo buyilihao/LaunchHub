@@ -59,8 +59,8 @@ import Combine
         var layouts = 0
         let observation = store.$layout.dropFirst().sink { _ in layouts += 1 }
         for value in 41...140 { try store.previewAppearance(.iconSize, value: Double(value)) }
-        try store.previewAppearance(.dimming, value: 0.7)
-        try check(store.iconSize == 140 && store.dimming == 0.7 && store.layout.iconSize == 100 && store.layout.dimming == 0.25,
+        try store.previewAppearance(.dimming, value: 0.45)
+        try check(store.iconSize == 140 && store.dimming == 0.45 && store.layout.iconSize == 100 && store.layout.dimming == 0.25,
                   "continuous controls preview without changing the saved layout")
         try check(layouts == 0 && (try Data(contentsOf: url)) == original, "a slider drag neither publishes layout nor writes the file")
         // A different setting can save during a preview without persisting that draft.
@@ -69,7 +69,7 @@ import Combine
         try check(during.iconSize == 100 && during.dimming == 0.25 && during.hideNames, "unrelated saves do not leak appearance drafts")
         layouts = 0
         try check(store.commitAppearancePreviews(), "drag completion saves the final values")
-        try check(layouts == 1 && store.layout.iconSize == 140 && store.layout.dimming == 0.7 && store.layout.hideNames,
+        try check(layouts == 1 && store.layout.iconSize == 140 && store.layout.dimming == 0.45 && store.layout.hideNames,
                   "one commit publishes the final appearance while preserving other changes")
         let inode = try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? NSNumber
         try check(store.commitAppearancePreviews(), "closing settings after drag completion is idempotent")

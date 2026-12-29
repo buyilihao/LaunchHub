@@ -7,7 +7,7 @@ import Foundation
         let store = Store(stateURL: url)
         let layout = try store.layout.validated()
         precondition(layout.fullscreen && !layout.scrolling && layout.columns == 7 && layout.rows == 5)
-        precondition(layout.iconSize == 116 && layout.background == "wallpaper" && layout.dimming == 0.70)
+        precondition(layout.iconSize == 116 && layout.background == "wallpaper" && layout.dimming == 0.30)
         precondition(!layout.hideNames && layout.showMenuBarIcon && !layout.showDockIcon && layout.iconStyle == .classic)
         precondition(layout.shortcut == "f4" && layout.resolvedShortcut == KeyShortcut(keyCode: 118, modifiers: 0, label: "F4"))
         precondition(layout.hotCorner == "bl" && layout.screen == "cursor" && layout.pageReturnPolicy == .always)

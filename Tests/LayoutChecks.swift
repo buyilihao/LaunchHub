@@ -113,6 +113,10 @@ import Foundation
         let migrated = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         var expectedMigration = layout; expectedMigration.showDockIcon = true
         precondition(migrated == expectedMigration && migrated.version == 3 && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局并规范为默认排序与系统壁纸")
+        oldSchema["dimming"] = 0.7
+        let narrowed = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
+        precondition(narrowed.dimming == 0.5, "超出新上限的背景深度应收敛到上限而不是判定为无效")
+        oldSchema["dimming"] = layout.dimming
         oldSchema["version"] = 2
         do { _ = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)); fatalError("v2缺失必需字段不得静默补齐") } catch DecodingError.keyNotFound { }
         var withShortcut = layout
@@ -127,6 +131,6 @@ import Foundation
         _ = try KeyShortcut(keyCode: 118, modifiers: 0, label: "F4").validated()
         withShortcut.customShortcut = nil
         do { _ = try withShortcut.validated(); fatalError("custom模式需要具体键位") } catch LayoutError.invalid { }
-        print("PASS: reconcile, grouping, movement, ungroup, backup round-trip, invalid structure/settings/version, unavailable source preservation, drag grouping, folder reorder, cross-page batch placement, rejected invalid drops, v1 migration, strict v2 decoding, custom shortcut persistence/validation")
+        print("PASS: reconcile, grouping, movement, ungroup, backup round-trip, invalid structure/settings/version, unavailable source preservation, drag grouping, folder reorder, cross-page batch placement, rejected invalid drops, v1 migration, dimming range narrowing, strict v2 decoding, custom shortcut persistence/validation")
     }
 }

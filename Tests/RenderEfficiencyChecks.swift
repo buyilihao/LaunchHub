@@ -210,6 +210,9 @@ import SwiftUI
         }
         try check(weakSourceIcon == nil && cachedShadow != nil, "烘焙阴影缓存不得强持有原始应用图标")
 
+        try check(WallpaperBlurRenderer.blurRadius(forDimming: 0) == 0 && WallpaperBlurRenderer.blurRadius(forDimming: 0.25) == 14
+                  && WallpaperBlurRenderer.blurRadius(forDimming: 0.5) == 28 && WallpaperBlurRenderer.blurRadius(forDimming: 0.9) == 28,
+                  "背景深度应线性驱动模糊强度并钳制越界值")
         let wallCG = makeSolidCGImage(width: 2048, height: 1152, r: 40, g: 120, b: 200, a: 255)
         guard let blurredWall = WallpaperBlurRenderer.render(cgImage: wallCG, targetSize: CGSize(width: 1920, height: 1080)),
               let blurredCG = blurredWall.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -218,7 +221,7 @@ import SwiftUI
         try check(blurredCG.width <= 1280 && blurredCG.height <= 1280, "预模糊壁纸应下采样避免保存 4K/6K 大纹理")
         try check(cornerAlpha(blurredCG) == 255, "预模糊壁纸经 CIAffineClamp 后四角必须完全不透明")
 
-        print("PASS: transition page mounting, neighbor pre-warming, interrupted jumps, exact folder menu dependencies, marquee & hit-geometry host isolation, frozen hidden root, transient rasterization, sync barrier, GPU wiggle, pre-decoded artwork/shadows and opaque pre-blurred wallpaper")
+        print("PASS: transition page mounting, neighbor pre-warming, interrupted jumps, exact folder menu dependencies, marquee & hit-geometry host isolation, frozen hidden root, transient rasterization, sync barrier, GPU wiggle, pre-decoded artwork/shadows, blur-depth mapping and opaque pre-blurred wallpaper")
     }
 
     private static func makeSolidCGImage(width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8, a: UInt8) -> CGImage {

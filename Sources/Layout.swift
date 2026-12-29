@@ -49,7 +49,7 @@ struct Layout: Codable, Equatable {
     var hotCorner = "bl"
     var screen = "cursor"
     var background = "wallpaper"
-    var dimming = 0.70
+    var dimming = 0.30
     var shortcut = "f4"
     var customShortcut: KeyShortcut? = nil
     var showMenuBarIcon = true
@@ -97,7 +97,8 @@ struct Layout: Codable, Equatable {
         hotCorner = try values.decode(String.self, forKey: .hotCorner)
         screen = try values.decode(String.self, forKey: .screen)
         let decodedBackground = try values.decode(String.self, forKey: .background)
-        dimming = try values.decode(Double.self, forKey: .dimming)
+        // 背景深度上限由 0.8 收窄到 0.5，旧布局与旧备份按新上限收敛而不是判定为无效。
+        dimming = min(max(0, try values.decode(Double.self, forKey: .dimming)), 0.5)
         // v3 起移除排序方式与毛玻璃选项：旧布局统一迁移为按名称排序加系统应用优先、系统壁纸背景。
         if sourceVersion < 3 {
             sort = "name"
@@ -122,7 +123,7 @@ struct Layout: Codable, Equatable {
     /// 校验参数合法性与结构不变量（无重复、无嵌套文件夹、应用路径为绝对路径且分页边界有效）。
     func validated() throws -> Layout {
         guard version == 3 else { throw LayoutError.invalid("不支持的备份版本：\(version)") }
-        guard (3...12).contains(columns), (2...8).contains(rows), (40...140).contains(iconSize), (0...0.8).contains(dimming),
+        guard (3...12).contains(columns), (2...8).contains(rows), (40...140).contains(iconSize), (0...0.5).contains(dimming),
               ["custom", "name", "added", "used"].contains(sort), ["off", "tl", "tr", "bl", "br"].contains(hotCorner),
               ScreenTarget(rawValue: screen) != nil, background == "wallpaper",
               ["optionSpace", "controlSpace", "f4", "off", "custom"].contains(shortcut) else { throw LayoutError.invalid("备份包含无效设置") }
