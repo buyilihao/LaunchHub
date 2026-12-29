@@ -101,7 +101,7 @@ import AppKit
                               y: frame.minY + frame.height * CGFloat(172 + (slot / 3) * 224) / 1000,
                               width: frame.width * 0.208, height: frame.height * 0.208)
     }
-    /// 合成 2x 分辨率的半透明圆角文件夹图标，最多绘制前 9 个应用缩略图。
+    /// 合成 2x 分辨率的液态玻璃圆角文件夹图标，最多绘制前 9 个应用缩略图。
     static func folder(icons: [NSImage?]) -> NSImage {
         let scale: CGFloat = 2
         let pixels = Int(100 * scale)
@@ -115,11 +115,32 @@ import AppKit
         ctx.scaleBy(x: scale, y: scale)
         ctx.interpolationQuality = .high
         // 内容区收束到画布 80%（每侧留白 10pt），与应用图标（ICNS 图形约占画布 80%）的视觉尺寸保持一致。
-        let background = CGPath(roundedRect: CGRect(x: 10, y: 10, width: 80, height: 80),
-                                cornerWidth: 18.4, cornerHeight: 18.4, transform: nil)
-        ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 0.18)
+        let box = CGRect(x: 10, y: 10, width: 80, height: 80)
+        let background = CGPath(roundedRect: box, cornerWidth: 18.4, cornerHeight: 18.4, transform: nil)
+        let tint: (CGFloat) -> CGColor = { alpha in
+            CGColor(colorSpace: colorSpace, components: [1, 1, 1, alpha]) ?? CGColor(red: 1, green: 1, blue: 1, alpha: alpha)
+        }
+        ctx.saveGState()
         ctx.addPath(background)
-        ctx.fillPath()
+        ctx.clip()
+        if let fill = CGGradient(colorsSpace: colorSpace, colors: [tint(0.30), tint(0.11)] as CFArray, locations: [0, 1]) {
+            ctx.drawLinearGradient(fill, start: CGPoint(x: box.midX, y: box.maxY),
+                                   end: CGPoint(x: box.midX, y: box.minY), options: [])
+        }
+        let highlight = CGPoint(x: box.minX + box.width * 0.28, y: box.minY + box.height * 0.82)
+        if let glow = CGGradient(colorsSpace: colorSpace, colors: [tint(0.34), tint(0)] as CFArray, locations: [0, 1]) {
+            ctx.drawRadialGradient(glow, startCenter: highlight, startRadius: 0,
+                                   endCenter: highlight, endRadius: box.width * 0.62, options: [])
+        }
+        ctx.addPath(background)
+        ctx.setLineWidth(1.4)
+        ctx.replacePathWithStrokedPath()
+        ctx.clip()
+        if let rim = CGGradient(colorsSpace: colorSpace, colors: [tint(0.72), tint(0.16)] as CFArray, locations: [0, 1]) {
+            ctx.drawLinearGradient(rim, start: CGPoint(x: box.minX, y: box.maxY),
+                                   end: CGPoint(x: box.maxX, y: box.minY), options: [])
+        }
+        ctx.restoreGState()
         let hints: [NSImageRep.HintKey: Any] = [.ctm: AffineTransform(scale: scale)]
         for (index, icon) in icons.prefix(9).enumerated() {
             guard let icon else { continue }

@@ -180,4 +180,7 @@ import SwiftUI
     var visible: [String] { projection.visible(layout: layout, apps: apps, query: query, openFolder: openFolder) }
     func name(_ id: String) -> String { LauncherProjection.name(id, layout: layout, apps: apps) }
     func folderIcon(_ id: String) -> NSImage { folderArtwork.image(id, layout: layout, apps: apps) }
+    func folderPreviewIcons(_ id: String) -> [NSImage] {
+        FolderArtworkCache.previewApplications(id, layout: layout, apps: apps).map(\.icon)
+    }
 }

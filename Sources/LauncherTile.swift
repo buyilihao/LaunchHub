@@ -25,6 +25,7 @@ struct LauncherTile: View, Equatable {
     let reorderOffset: CGSize
     let dropEdge: TileDropEdge
     let measureCellFrame: Bool
+    let usesArtworkImage: Bool
     let isReady: () -> Bool
     let onRename: () -> Void
     private var id: String { renderState.id }
@@ -34,12 +35,22 @@ struct LauncherTile: View, Equatable {
     private var motionVisible: Bool { renderState.motionVisible }
     private var reduceMotion: Bool { renderState.reduceMotion }
 
+    @ViewBuilder private var folderArtwork: some View {
+        if #available(macOS 26.0, *), !usesArtworkImage {
+            FolderGlassTile(icons: store.folderPreviewIcons(id), size: size)
+        } else {
+            Image(nsImage: artwork)
+                .resizable().scaledToFit().frame(width: size, height: size)
+        }
+    }
+
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.renderState == rhs.renderState &&
         lhs.height == rhs.height &&
         lhs.reorderOffset == rhs.reorderOffset &&
         lhs.dropEdge == rhs.dropEdge &&
-        lhs.measureCellFrame == rhs.measureCellFrame
+        lhs.measureCellFrame == rhs.measureCellFrame &&
+        lhs.usesArtworkImage == rhs.usesArtworkImage
     }
 
     var body: some View {
@@ -51,8 +62,7 @@ struct LauncherTile: View, Equatable {
                         if isReady() { store.trash(id) }
                     }
                 } else {
-                    Image(nsImage: artwork)
-                        .resizable().scaledToFit().frame(width: size, height: size)
+                    folderArtwork
                 }
             }
             .overlay {
@@ -113,5 +123,30 @@ struct LauncherTile: View, Equatable {
         // 仅在渲染层应用重排让位偏移而不改动布局几何，确保动画期间槽位坐标稳定。
         .modifier(RenderTranslation(offset: reorderOffset).ignoredByLayout())
         .animation(reduceMotion ? nil : ReorderAppearance.animation, value: reorderOffset)
+    }
+}
+
+/// 文件夹实时液态玻璃图块：保持与缓存位图一致的 80% 玻璃边界及 3×3 缩略图槽位。
+@available(macOS 26.0, *)
+private struct FolderGlassTile: View {
+    let icons: [NSImage]
+    let size: CGFloat
+
+    var body: some View {
+        let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+        ZStack {
+            Color.clear.frame(width: size, height: size)
+            ForEach(Array(icons.enumerated()), id: \.offset) { index, icon in
+                let frame = AppArtwork.thumbnailFrame(index: index, in: bounds)
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+            }
+        }
+        .frame(width: size, height: size)
+        .glassEffect(.regular, in: FolderGlassShape())
     }
 }

@@ -21,12 +21,13 @@ struct LauncherSearchBar: View {
                     .buttonStyle(.plain)
             }
             Menu { LauncherMainMenu(store: store) } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 28, height: 28)
-                    .frame(width: 40, height: 40)
-                    .contentShape(Rectangle())
+                    .frame(width: 15, height: 15)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Circle())
+                    .liquidGlass(in: Circle(), interactive: true)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)

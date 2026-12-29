@@ -262,6 +262,7 @@ struct LauncherView: View {
         let store = self.store
         return LauncherTile(store: store, renderState: renderState, artwork: artwork, height: height,
             reorderOffset: reorderOffsets[id] ?? .zero, dropEdge: dropEdge(for: id), measureCellFrame: measureCellFrame,
+            usesArtworkImage: dropFlight?.folder == id,
             isReady: { gate.permits(GridInteractionIdentity(store: store), presented: store.presented) }) {
                 searchFocused = false
                 DispatchQueue.main.async { store.rename(id) }

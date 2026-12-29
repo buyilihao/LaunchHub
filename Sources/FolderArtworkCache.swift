@@ -23,10 +23,14 @@ import AppKit
         let remaining = Set(folders.map(\.id))
         folderImages = folderImages.filter { remaining.contains($0.key) }
     }
+    /// 文件夹预览的前 9 个未隐藏且已扫描到的成员，供缓存位图与液态玻璃实时图块共用。
+    static func previewApplications(_ id: String, layout: Layout, apps: [String: Application]) -> [Application] {
+        let members = layout.folders.first { $0.id == id }?.apps ?? []
+        return Array(members.lazy.filter { !layout.hidden.contains($0) }.compactMap { apps[$0] }.prefix(9))
+    }
     /// 获取或生成文件夹合成图标，取文件夹内前 9 个未隐藏且已扫描到的应用图标。
     func image(_ id: String, layout: Layout, apps: [String: Application]) -> NSImage {
-        let members = layout.folders.first { $0.id == id }?.apps ?? []
-        let preview = Array(members.lazy.filter { !layout.hidden.contains($0) }.compactMap { apps[$0] }.prefix(9))
+        let preview = Self.previewApplications(id, layout: layout, apps: apps)
             .map { FolderArtwork.Member(id: $0.id, modified: $0.iconModified, revision: $0.iconRevision, image: $0.icon) }
         if let cached = folderImages[id], cached.members == preview { return cached.image }
         let image = AppArtwork.folder(icons: preview.map(\.image))
