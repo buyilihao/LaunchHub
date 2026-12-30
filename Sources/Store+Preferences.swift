@@ -34,15 +34,18 @@ extension Store {
         if !appearancePreviews.isEmpty { appearancePreviews = [:] }
     }
 
-    func iconPreview(_ style: IconStyle) throws -> NSImage {
-        if let image = iconPreviews[style] { return image }
-        let image = try LauncherIcon.image(style)
-        iconPreviews[style] = image
+    func iconPreview(_ style: IconStyle, appearance: IconAppearance) throws -> NSImage {
+        let name = style.assetName(for: appearance)
+        if let image = iconPreviews[name] { return image }
+        let image = try LauncherIcon.image(style, appearance: appearance)
+        iconPreviews[name] = image
         return image
     }
 
     func prepareIconPreviews() throws {
-        for style in IconStyle.allCases { _ = try iconPreview(style) }
+        for style in IconStyle.allCases {
+            for appearance in IconAppearance.allCases { _ = try iconPreview(style, appearance: appearance) }
+        }
     }
 
     /// 开始录制全局快捷键：先临时注销现有热键，避免录制按键时触发启动台切换。

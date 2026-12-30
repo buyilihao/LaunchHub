@@ -31,7 +31,8 @@ extension AppDelegate {
     }
 
     func configureIcon() {
-        guard appliedIconStyle != store.layout.iconStyle else { return }
+        let appearance = IconAppearance(resolving: NSApp.effectiveAppearance)
+        guard appliedIconStyle != store.layout.iconStyle || appliedIconAppearance != appearance else { return }
         do { try store.onIconStyleChange?(store.layout.iconStyle); store.onIconStyleSaved?() }
         catch { store.error = error.localizedDescription }
     }

@@ -63,7 +63,7 @@ import SwiftUI
     @Published var systemLaunchKeyRunning = false
     var onSystemLaunchKeyChange: ((Bool) throws -> Void)?
     var onPinchModeChange: ((PinchMode) throws -> Void)?
-    @Published var iconPreviews: [IconStyle: NSImage] = [:]
+    @Published var iconPreviews: [String: NSImage] = [:]
     var onIconStyleChange: ((IconStyle) throws -> Void)?
     var onIconStyleSaved: (() -> Void)?
     @Published var showingInformation = false

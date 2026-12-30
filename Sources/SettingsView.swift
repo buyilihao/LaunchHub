@@ -7,8 +7,10 @@ import ServiceManagement
 /// 启动台设置主面板，以分栏表单形式读写 Layout 配置、登录项与辅助功能状态。
 struct SettingsView: View {
     @ObservedObject var store: Store
+    @Environment(\.colorScheme) private var colorScheme
     @State private var tab = "appearance"
     @State private var login = SMAppService.mainApp.status == .enabled
+    private var iconAppearance: IconAppearance { colorScheme == .dark ? .dark : .light }
     func binding<T>(_ key: WritableKeyPath<Layout, T>) -> Binding<T> {
         Binding(get: { store.layout[keyPath: key] }, set: { value in store.change { $0[keyPath: key] = value } })
     }
@@ -42,7 +44,7 @@ struct SettingsView: View {
                             LabeledContent("应用图标") {
                                 HStack(spacing: 8) {
                                     ForEach(IconStyle.allCases) { style in
-                                        if let image = store.iconPreviews[style] {
+                                        if let image = store.iconPreviews[style.assetName(for: iconAppearance)] {
                                             Button {
                                                 do { try store.updateIconStyle(style) } catch { store.error = error.localizedDescription }
                                             } label: {

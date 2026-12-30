@@ -45,8 +45,8 @@ import Combine
         }
         store.query=""
         let begin=ProcessInfo.processInfo.systemUptime
-        let icons=try IconStyle.allCases.map { try LauncherIcon.image($0) }
+        let icons=try IconStyle.allCases.flatMap { style in try IconAppearance.allCases.map { try LauncherIcon.image(style, appearance: $0) } }
         for icon in icons { var rect=CGRect(x:0,y:0,width:512,height:512); _=icon.cgImage(forProposedRect:&rect,context:nil,hints:nil) }
-        print("four_icons_ms=\((ProcessInfo.processInfo.systemUptime-begin)*1000)")
+        print("six_icons_ms=\((ProcessInfo.processInfo.systemUptime-begin)*1000)")
     }
 }

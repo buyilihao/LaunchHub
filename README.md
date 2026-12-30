@@ -82,25 +82,21 @@
 
 ---
 
-## 四款内置触感图标
+## 三款内置应用图标
 
-应用内置 4 套同风格原生图标，切换后主应用与 Dock 图标插件会同步更新：
+应用内置 3 套原生图标，经典与应用图标自动适配浅色与深色模式，切换后主应用与 Dock 图标插件会同步更新：
 
 <table>
   <tr>
-    <td align="center" width="25%">
+    <td align="center" width="33.3%">
       <img src="assets/icons/app-classic.png" width="72" alt="经典" /><br />
       <strong>经典</strong>
     </td>
-    <td align="center" width="25%">
-      <img src="assets/icons/app-brand.png" width="72" alt="时空之门" /><br />
-      <strong>时空之门</strong>
+    <td align="center" width="33.3%">
+      <img src="assets/icons/app-apps.png" width="72" alt="应用" /><br />
+      <strong>应用</strong>
     </td>
-    <td align="center" width="25%">
-      <img src="assets/icons/app-original.png" width="72" alt="回到启动台" /><br />
-      <strong>回到启动台</strong>
-    </td>
-    <td align="center" width="25%">
+    <td align="center" width="33.3%">
       <img src="assets/icons/app-rocket.png" width="72" alt="火箭" /><br />
       <strong>火箭</strong>
     </td>

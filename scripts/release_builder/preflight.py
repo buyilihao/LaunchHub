@@ -32,7 +32,7 @@ def root_path(value: str) -> Path:
         "Package.swift",
         "Sources/main.swift",
         "scripts/build.sh",
-        "Resources/Icons/brand.png",
+        "Resources/Icons/classic.png",
         "config/release/project_config.json",
     ):
         if not (root / name).is_file():

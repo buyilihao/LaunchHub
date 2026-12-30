@@ -35,6 +35,8 @@ final class LauncherWindow: NSWindow {
     var cornerObservation: AnyCancellable?
     var sourceObservation: AnyCancellable?
     var appliedIconStyle: IconStyle?
+    var appliedIconAppearance: IconAppearance?
+    var appearanceObservation: NSKeyValueObservation?
     lazy var corner = HotCorner { [weak self] in self?.toggle() }
     lazy var sourceMonitor = ApplicationSourceMonitor(
         changed: { [weak self] in self?.store.scan(changes: $0) },
@@ -87,8 +89,10 @@ final class LauncherWindow: NSWindow {
         store.restoreAfterFailedLaunch = { [weak self] in self?.show() }
         store.onIconStyleChange = { [weak self] style in
                                    guard let self else { throw LayoutError.invalid("应用图标服务已停止") }
-                                   NSApp.applicationIconImage = try self.store.iconPreview(style)
+                                   let appearance = IconAppearance(resolving: NSApp.effectiveAppearance)
+                                   NSApp.applicationIconImage = try self.store.iconPreview(style, appearance: appearance)
                                    self.appliedIconStyle = style
+                                   self.appliedIconAppearance = appearance
                                   }
         store.onIconStyleSaved = { DistributedNotificationCenter.default().post(name: IconStyle.changed, object: nil) }
         store.onAppearanceChanged = { [weak self] in
@@ -137,6 +141,9 @@ final class LauncherWindow: NSWindow {
         }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceOrScreenChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(spaceOrScreenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.configureIcon() }
+        }
     }
 
     func sourcesChanged() {
@@ -155,7 +162,7 @@ final class LauncherWindow: NSWindow {
         do { try menuBar.setHidden(false) }
         catch { NSLog("Menu bar restoration failed: %@", error.localizedDescription) }
         dock.setHidden(false)
-        sourceObservation = nil; cornerObservation = nil
+        sourceObservation = nil; cornerObservation = nil; appearanceObservation = nil
         sourceMonitor.stop(); corner.stop()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
