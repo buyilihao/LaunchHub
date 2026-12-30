@@ -23,6 +23,7 @@ struct SettingsView: View {
                     Form {
                         if tab == "appearance" {
                             Picker("显示模式", selection: binding(\.fullscreen)) { Text("全屏").tag(true); Text("窗口").tag(false) }
+                            Toggle("全屏时隐藏程序坞", isOn: binding(\.hideDock))
                             Picker("浏览样式", selection: binding(\.scrolling)) { Text("分页").tag(false); Text("滚动").tag(true) }
                             GridCountStepper(title: "每行数量", unit: "个", value: binding(\.columns), range: 3...12)
                             GridCountStepper(title: "每页行数", unit: "行", value: binding(\.rows), range: 2...8)

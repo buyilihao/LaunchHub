@@ -101,7 +101,7 @@ struct LauncherPageGrid<Page: View>: View {
     let interactionGate: GridInteractionGate
     let hitGeometry: LauncherHitGeometry?
     let isCurrent: (GridInteractionIdentity) -> Bool
-    @ViewBuilder let pageContent: (CGFloat, Double, [String], String?, AnyHashable, Bool) -> Page
+    @ViewBuilder let pageContent: (GridColumnMetrics, Double, [String], String?, AnyHashable, Bool) -> Page
 
     var body: some View {
         let contents = snapshot.pages
@@ -109,16 +109,18 @@ struct LauncherPageGrid<Page: View>: View {
         let isActive = snapshot.identity == interactionIdentity
         GeometryReader { viewport in
             let origin = viewport.frame(in: .named("launcher")).origin
-            let gridWidth = max(0, viewport.size.width - horizontalInset * 2)
             let cellHeight = rowHeight ?? max(1, viewport.size.height / Double(rows))
+            let metrics = GridColumnMetrics.resolve(viewportWidth: viewport.size.width,
+                minimumInset: CGFloat(horizontalInset), columns: columns,
+                preferredIconSize: iconSize, rowHeight: Double(cellHeight))
             let computedCells: [String: CGRect]? = {
                 guard isActive else { return nil }
                 guard contents.indices.contains(selected) else { return [:] }
-                let gridLayout = PageGridLayout(columns: columns, width: gridWidth, rowHeight: cellHeight)
+                let gridLayout = PageGridLayout(columns: metrics.columns, width: metrics.gridWidth, rowHeight: cellHeight)
                 var result: [String: CGRect] = [:]
                 result.reserveCapacity(contents[selected].count)
                 for (offset, id) in contents[selected].enumerated() {
-                    result[id] = gridLayout.frame(at: offset).offsetBy(dx: horizontalInset + origin.x, dy: origin.y)
+                    result[id] = gridLayout.frame(at: offset).offsetBy(dx: metrics.sideInset + origin.x, dy: origin.y)
                 }
                 return result
             }()
@@ -132,10 +134,10 @@ struct LauncherPageGrid<Page: View>: View {
                 ForEach(contents.indices, id: \.self) { index in
                     Group {
                         if mountedPages.contains(index) {
-                            pageContent(gridWidth, cellHeight,
+                            pageContent(metrics, cellHeight,
                                      contents[index], snapshot.focused,
                                      PageCoordinateSpace(folder: snapshot.folder, index: index), motionVisible && index == selected)
-                                .padding(.horizontal, horizontalInset)
+                                .padding(.horizontal, metrics.sideInset)
                         } else { Color.clear }
                     }
                         .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)

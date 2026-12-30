@@ -37,13 +37,13 @@ struct LauncherSearchBar: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
-        .frame(width: 290, height: 42)
+        .frame(width: 290, height: LauncherChromeMetrics.searchHeight)
         .background(.white.opacity(0.10), in: Capsule())
         .overlay(Capsule().stroke(.white.opacity(0.22)))
         .launcherControl()
         .accessibilityHidden(!isActive)
-        .padding(.top, store.layout.fullscreen ? 42 : 24)
-        .padding(.bottom, 20)
+        .padding(.top, LauncherChromeMetrics.searchTop(fullscreen: store.layout.fullscreen))
+        .padding(.bottom, LauncherChromeMetrics.searchBottom)
     }
 }
 
@@ -78,7 +78,7 @@ struct LauncherPageControls: View {
             }
         }
         .buttonStyle(.plain)
-        .frame(height: 36)
+        .frame(height: LauncherChromeMetrics.controlsHeight)
         .launcherControl()
     }
 }

@@ -61,9 +61,9 @@ import Foundation
         renamed.aliases[a] = "   "
         do { _ = try renamed.validated(); fatalError("拒绝损坏的名称") } catch LayoutError.invalid { }
         var preAliasSchema = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as! [String: Any]
-        preAliasSchema.removeValue(forKey: "aliases")
+        preAliasSchema.removeValue(forKey: "aliases"); preAliasSchema.removeValue(forKey: "hideDock")
         let preAliasLayout = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: preAliasSchema)).validated()
-        precondition(preAliasLayout == layout, "旧布局没有自定义名称字段仍可加载")
+        precondition(preAliasLayout == layout, "旧布局没有自定义名称与隐藏程序坞字段仍可加载")
         var drop = Layout(); drop.order = [a, b, c]
         drop = try drop.applyingDrop([a], intent: .group(c))
         let grouped = drop.folders[0]
@@ -109,10 +109,10 @@ import Foundation
         precondition(wholePage.displayPages(wholePage.order).map(\.count) == [1,1], "分组整个第一页不能吞掉第二页边界")
         var oldSchema = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as! [String: Any]
         oldSchema["version"] = 1
-        oldSchema.removeValue(forKey: "customShortcut"); oldSchema.removeValue(forKey: "showMenuBarIcon"); oldSchema.removeValue(forKey: "showDockIcon")
+        oldSchema.removeValue(forKey: "customShortcut"); oldSchema.removeValue(forKey: "showMenuBarIcon"); oldSchema.removeValue(forKey: "showDockIcon"); oldSchema.removeValue(forKey: "hideDock")
         let migrated = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         var expectedMigration = layout; expectedMigration.showDockIcon = true
-        precondition(migrated == expectedMigration && migrated.version == 3 && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局并规范为默认排序与系统壁纸")
+        precondition(migrated == expectedMigration && migrated.version == 3 && migrated.hideDock && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局并规范为默认排序与系统壁纸")
         oldSchema["dimming"] = 0.7
         let narrowed = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         precondition(narrowed.dimming == 0.5, "超出新上限的背景深度应收敛到上限而不是判定为无效")

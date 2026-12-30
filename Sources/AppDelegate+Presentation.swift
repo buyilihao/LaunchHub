@@ -39,11 +39,13 @@ extension AppDelegate {
         updateSystemPresentation()
     }
 
-    /// 仅在全屏模式且启动台实际处于前台激活状态时隐藏系统菜单栏。
+    /// 仅在全屏模式且启动台实际处于前台激活状态时隐藏系统菜单栏，并按设置隐藏程序坞。
     func updateSystemPresentation(force: Bool = false) {
-        let hideMenu = store.layout.fullscreen && focus.requested && window.isVisible && NSApp.isActive && !NSApp.isHidden
-        do { try menuBar.setHidden(hideMenu, force: force && hideMenu) }
+        let hideChrome = store.layout.fullscreen && focus.requested && window.isVisible && NSApp.isActive && !NSApp.isHidden
+        do { try menuBar.setHidden(hideChrome, force: force && hideChrome) }
         catch { store.error = error.localizedDescription }
+        let hideDock = hideChrome && store.layout.hideDock
+        dock.setHidden(hideDock, force: force && hideDock)
     }
 
     func configureIcon() {

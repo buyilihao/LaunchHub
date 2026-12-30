@@ -109,24 +109,27 @@ struct LauncherView: View {
                 Text(snapshot.identity.query.isEmpty ? "暂无应用" : "没有匹配的应用").foregroundStyle(.white.opacity(0.65))
                 Spacer()
             } else if snapshot.identity.scrolling {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        grid(height: max(125, (size.height - 180) / Double(store.layout.rows)),
-                             ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible)
-                    }
-                    .onChange(of: store.keyboardFocus) { _, id in if let id { proxy.scrollTo(id) } }
-                }.background(gridBoundsReader).padding(.horizontal, 60)
+                scrollingGrid(rowHeight: scrollingRowHeight(size: size),
+                              minimumInsetRatio: 0.06,
+                              ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible)
             } else {
                 pagedGrid(horizontalInset: size.width * 0.06, snapshot: snapshot, motionVisible: motionVisible)
             }
             LauncherPageControls(store: store, snapshot: snapshot)
                 .accessibilityHidden(snapshot.identity != interactionIdentity)
-                .padding(.top, 12)
-                .padding(.bottom, store.layout.fullscreen ? 100 : 20)
+                .padding(.top, LauncherChromeMetrics.controlsTop)
+                .padding(.bottom, LauncherChromeMetrics.controlsBottom(
+                    fullscreen: store.layout.fullscreen, hideDock: store.layout.hideDock))
         }
         .frame(maxWidth: .infinity)
         // 在 FolderMotion 缩放根图层之前测量静止网格；动画过程不应发布新的命中区域。
         .coordinateSpace(name: "launcher")
+    }
+
+    func scrollingRowHeight(size: CGSize) -> Double {
+        let contentHeight = Double(LauncherChromeMetrics.contentHeight(
+            viewport: size.height, fullscreen: store.layout.fullscreen, hideDock: store.layout.hideDock))
+        return max(125, contentHeight / Double(store.layout.rows))
     }
 
     /// 叠加原生指针交互面、拖拽预览、文件夹/重排落位飞行动画以及框选遮罩。
@@ -188,10 +191,8 @@ struct LauncherView: View {
                                    onStartRename: { store.rename(id) },
                                    onFinishRename: { store.finishFolderRename(id, value: $0) }) { rowHeight in
             if snapshot.identity.scrolling {
-                ScrollViewReader { proxy in
-                    ScrollView { grid(height: rowHeight, ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible) }
-                        .onChange(of: store.keyboardFocus) { _, target in if let target { proxy.scrollTo(target) } }
-                }.background(gridBoundsReader)
+                scrollingGrid(rowHeight: rowHeight, minimumInsetRatio: 0,
+                              ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible)
             } else { pagedGrid(horizontalInset: 0, rowHeight: rowHeight, snapshot: snapshot, motionVisible: motionVisible) }
         } controls: { LauncherPageControls(store: store, snapshot: snapshot) }
     }
@@ -219,33 +220,50 @@ struct LauncherView: View {
         LauncherPageGrid(snapshot: snapshot, horizontalInset: horizontalInset, rowHeight: rowHeight,
             iconSize: store.iconSize, columns: store.layout.columns, rows: store.layout.rows, presented: store.presented, reduceMotion: reduceMotion,
             motionVisible: motionVisible, rasterizeDuringMotion: !store.uninstallMode, interactionIdentity: interactionIdentity,
-            interactionGate: interactionGate, hitGeometry: hitGeometry, isCurrent: { $0 == GridInteractionIdentity(store: store) }) { width, height, ids, focused, space, visible in
-                pageGrid(width: width, height: height, ids: ids, focused: focused, frameSpace: space, motionVisible: visible)
+            interactionGate: interactionGate, hitGeometry: hitGeometry, isCurrent: { $0 == GridInteractionIdentity(store: store) }) { metrics, height, ids, focused, space, visible in
+                pageGrid(metrics: metrics, height: height, ids: ids, focused: focused, frameSpace: space, motionVisible: visible)
             }
     }
 
-    func grid(height: Double, ids: [String], focused: String?, frameSpace: AnyHashable = "launcher", motionVisible: Bool = true) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: store.layout.columns), spacing: 0) {
+    func scrollingGrid(rowHeight: Double, minimumInsetRatio: Double, ids: [String], focused: String?,
+                       frameSpace: AnyHashable = "launcher", motionVisible: Bool) -> some View {
+        GeometryReader { proxy in
+            let viewportWidth = proxy.size.width
+            let metrics = GridColumnMetrics.resolve(viewportWidth: viewportWidth,
+                minimumInset: viewportWidth * CGFloat(minimumInsetRatio), columns: store.layout.columns,
+                preferredIconSize: store.iconSize, rowHeight: rowHeight)
+            let rowCount = max(1, (ids.count + metrics.columns - 1) / metrics.columns)
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: metrics.spacing), count: metrics.columns), spacing: 0) {
+                        ForEach(ids, id: \.self) { id in
+                            tile(id, height: rowHeight, size: metrics.tileSize, focused: focused == id,
+                                 frameSpace: frameSpace, motionVisible: motionVisible, measureCellFrame: true)
+                                .equatable()
+                                .id(id).transition(.identity)
+                        }
+                    }
+                    .frame(width: metrics.gridWidth, height: CGFloat(rowCount) * CGFloat(rowHeight), alignment: .topLeading)
+                    .frame(width: viewportWidth, alignment: .top)
+                }
+                .onChange(of: store.keyboardFocus) { _, id in if let id { reader.scrollTo(id) } }
+            }
+        }
+        .background(gridBoundsReader)
+    }
+
+    func pageGrid(metrics: GridColumnMetrics, height: Double, ids: [String], focused: String?, frameSpace: AnyHashable, motionVisible: Bool) -> some View {
+        PageGridLayout(columns: metrics.columns, width: metrics.gridWidth, rowHeight: height) {
             ForEach(ids, id: \.self) { id in
-                tile(id, height: height, focused: focused == id, frameSpace: frameSpace, motionVisible: motionVisible, measureCellFrame: true)
+                tile(id, height: height, size: metrics.tileSize, focused: focused == id,
+                     frameSpace: frameSpace, motionVisible: motionVisible, measureCellFrame: false)
                     .equatable()
                     .id(id).transition(.identity)
             }
         }
     }
 
-    func pageGrid(width: CGFloat, height: CGFloat, ids: [String], focused: String?, frameSpace: AnyHashable, motionVisible: Bool) -> some View {
-        PageGridLayout(columns: store.layout.columns, width: width, rowHeight: height) {
-            ForEach(ids, id: \.self) { id in
-                tile(id, height: height, focused: focused == id, frameSpace: frameSpace, motionVisible: motionVisible, measureCellFrame: false)
-                    .equatable()
-                    .id(id).transition(.identity)
-            }
-        }
-    }
-
-    func tile(_ id: String, height: Double, focused: Bool, frameSpace: AnyHashable, motionVisible: Bool, measureCellFrame: Bool) -> LauncherTile {
-        let size = min(store.iconSize, max(36, height - 44))
+    func tile(_ id: String, height: Double, size: CGFloat, focused: Bool, frameSpace: AnyHashable, motionVisible: Bool, measureCellFrame: Bool) -> LauncherTile {
         let app = store.apps[id]
         let artwork = app?.icon ?? (dropFlight?.folder == id ? dropFlight!.preview : store.folderIcon(id))
         let renderState = TileRenderState(id: id, app: app, artwork: ObjectIdentifier(artwork), name: store.name(id),

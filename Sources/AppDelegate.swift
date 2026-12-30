@@ -42,6 +42,7 @@ final class LauncherWindow: NSWindow {
     var pageWheel = PageWheelInput()
     var visibilityRevision = 0
     let menuBar = LauncherMenuBar()
+    let dock = LauncherDock()
     lazy var focus = LauncherFocus(state: { [unowned self] in
                                            LauncherFocus.State(visible: self.window.isVisible, hidden: NSApp.isHidden,
                             active: NSApp.isActive, launcherIsKey: self.window.isKeyWindow,
@@ -150,9 +151,10 @@ final class LauncherWindow: NSWindow {
     @objc func spaceOrScreenChanged() { updateSystemPresentation(force: true) }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // 退出前恢复系统菜单栏显示，并依次停止监听流与全局事件处理器。
+        // 退出前恢复系统菜单栏与程序坞显示，并依次停止监听流与全局事件处理器。
         do { try menuBar.setHidden(false) }
         catch { NSLog("Menu bar restoration failed: %@", error.localizedDescription) }
+        dock.setHidden(false)
         sourceObservation = nil; cornerObservation = nil
         sourceMonitor.stop(); corner.stop()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
