@@ -4,10 +4,8 @@ extension PagedInteractionChecks {
     @MainActor static func emptySearchLayout(_ fixture: PagedInteractionFixture) throws {
         let store = fixture.store
         fixture.settle()
-        defer { store.query = ""; store.layout.fullscreen = false; store.layout.scrolling = false }
-        for fullscreen in [false, true] {
-            store.layout.fullscreen = fullscreen
-            for scrolling in [false, true] {
+        defer { store.query = ""; store.layout.scrolling = false }
+        for scrolling in [false, true] {
                 store.layout.scrolling = scrolling
                 let target = fixture.paths[11]
                 store.query = "PageFixture11"
@@ -39,7 +37,6 @@ extension PagedInteractionChecks {
                 }
                 try check(store.unhideApplication(target), "恢复测试应用失败")
             }
-        }
         print("PASS: centered search bar and visible empty state in paged and scrolling layouts")
     }
 }

@@ -6,7 +6,7 @@ import Foundation
         let url = root.appendingPathComponent("fresh/layout.json")
         let store = Store(stateURL: url)
         let layout = try store.layout.validated()
-        precondition(layout.fullscreen && !layout.scrolling && layout.columns == 7 && layout.rows == 5)
+        precondition(!layout.scrolling && layout.columns == 7 && layout.rows == 5)
         precondition(layout.iconSize == 116 && layout.background == "wallpaper" && layout.dimming == 0.30)
         precondition(!layout.hideNames && layout.hideDock && layout.showMenuBarIcon && !layout.showDockIcon && layout.iconStyle == .classic)
         precondition(layout.shortcut == "f4" && layout.resolvedShortcut == KeyShortcut(keyCode: 118, modifiers: 0, label: "F4"))

@@ -54,10 +54,10 @@ swift build -c release --arch arm64
 BUILD_TEMP=$(mktemp -d "${TMPDIR:-/tmp}/back2launchpad-artwork.XXXXXX")
 trap 'rm -rf "$BUILD_TEMP"' EXIT
 cp -R Resources/Icons "$BUILD_TEMP/IconMasters"
-swiftc -swift-version 5 -target arm64-apple-macosx14.0 Sources/IconStyle.swift Sources/LauncherIcon.swift Tools/LauncherIconRenderer.swift Tools/GenerateIcon.swift -o "$BUILD_TEMP/generate-icon"
+swiftc -swift-version 5 -target arm64-apple-macosx26.0 Sources/IconStyle.swift Sources/LauncherIcon.swift Tools/LauncherIconRenderer.swift Tools/GenerateIcon.swift -o "$BUILD_TEMP/generate-icon"
 "$BUILD_TEMP/generate-icon" "$BUILD_TEMP/AppIcon.iconset"
 iconutil -c icns "$BUILD_TEMP/AppIcon.iconset" -o "$BUILD_TEMP/AppIcon.icns"
-swiftc -swift-version 5 -target arm64-apple-macosx14.0 -emit-library -module-name Back2LaunchpadDockTile Sources/IconStyle.swift Sources/LauncherIcon.swift DockPlugin/DockTilePlugin.swift -o "$BUILD_TEMP/Back2LaunchpadDockTile"
+swiftc -swift-version 5 -target arm64-apple-macosx26.0 -emit-library -module-name Back2LaunchpadDockTile Sources/IconStyle.swift Sources/LauncherIcon.swift DockPlugin/DockTilePlugin.swift -o "$BUILD_TEMP/Back2LaunchpadDockTile"
 APP="$PWD/dist/Back2Launch.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -80,7 +80,7 @@ cat > "$PLUGIN/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>${APP_BUILD_NUMBER}</string>
 <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
 <key>NSPrincipalClass</key><string>Back2LaunchpadDockTile</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
 </dict></plist>
 PLIST
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -98,7 +98,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSDockTilePlugIn</key><string>Back2LaunchpadDockTile.docktileplugin</string>
 <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
 <key>CFBundleVersion</key><string>${APP_BUILD_NUMBER}</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>在 Finder 中显示所选应用的原生简介窗口。</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>

@@ -53,21 +53,16 @@ import Foundation
         try check(zero.sideInset >= 0 && zero.tileSize == 0 && zero.sideInset.isFinite, "零宽过渡布局不得出现负留白")
 
         // 顶部/底部垂直间距：隐藏程序坞后回收底部为程序坞预留的空间，并保持上下对称留白。
-        try check(LauncherChromeMetrics.searchTop(fullscreen: true) == 42 && LauncherChromeMetrics.searchTop(fullscreen: false) == 24,
-                  "全屏与窗口模式搜索栏顶部间距应保持原值")
-        try check(LauncherChromeMetrics.controlsBottom(fullscreen: true, hideDock: true) == 42,
-                  "全屏隐藏程序坞时底部控制栏应使用对称留白")
-        try check(LauncherChromeMetrics.controlsBottom(fullscreen: true, hideDock: false) == 100,
-                  "全屏显示程序坞时底部控制栏应为程序坞预留空间")
-        try check(LauncherChromeMetrics.controlsBottom(fullscreen: false, hideDock: true) == 20
-                  && LauncherChromeMetrics.controlsBottom(fullscreen: false, hideDock: false) == 20,
-                  "窗口模式不受程序坞隐藏设置影响")
-        try check(LauncherChromeMetrics.contentHeight(viewport: 1440, fullscreen: true, hideDock: true) == 1246,
-                  "全屏隐藏程序坞后应释放 58pt 网格高度")
-        try check(LauncherChromeMetrics.contentHeight(viewport: 1440, fullscreen: true, hideDock: false) == 1188,
-                  "全屏显示程序坞时保持原网格高度")
-        try check(LauncherChromeMetrics.contentHeight(viewport: 760, fullscreen: false, hideDock: true) == 606,
-                  "窗口模式网格高度不变")
-        print("PASS: large/small/narrow horizontal grid metrics, folder alignment, centered margins and fullscreen chrome spacing with hidden or visible Dock")
+        try check(LauncherChromeMetrics.searchTop == 42,
+                  "搜索栏顶部间距应保持原值")
+        try check(LauncherChromeMetrics.controlsBottom(hideDock: true) == 42,
+                  "隐藏程序坞时底部控制栏应使用对称留白")
+        try check(LauncherChromeMetrics.controlsBottom(hideDock: false) == 100,
+                  "显示程序坞时底部控制栏应为程序坞预留空间")
+        try check(LauncherChromeMetrics.contentHeight(viewport: 1440, hideDock: true) == 1246,
+                  "隐藏程序坞后应释放 58pt 网格高度")
+        try check(LauncherChromeMetrics.contentHeight(viewport: 1440, hideDock: false) == 1188,
+                  "显示程序坞时保持原网格高度")
+        print("PASS: large/small/narrow horizontal grid metrics, folder alignment, centered margins and chrome spacing with hidden or visible Dock")
     }
 }

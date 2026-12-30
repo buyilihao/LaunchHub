@@ -36,7 +36,6 @@ struct Layout: Codable, Equatable {
     var columns = 7
     var rows = 5
     var iconSize = 116.0
-    var fullscreen = true
     var scrolling = false
     var hideDock = true
     var hideNames = false
@@ -61,7 +60,7 @@ struct Layout: Codable, Equatable {
     var iconStyle: IconStyle = .classic
 
     init() {}
-    enum CodingKeys: String, CodingKey { case version, order, pageStarts, folders, hidden, lastOpened, aliases, columns, rows, iconSize, fullscreen, scrolling, hideDock, hideNames, showHiddenInSearch, resetPage, resetPageDelay, sort, descending, sources, disabledSources, hotCorner, screen, background, dimming, shortcut, customShortcut, showMenuBarIcon, showDockIcon, optionUninstall, systemLaunchKey, pinchMode, iconStyle }
+    enum CodingKeys: String, CodingKey { case version, order, pageStarts, folders, hidden, lastOpened, aliases, columns, rows, iconSize, scrolling, hideDock, hideNames, showHiddenInSearch, resetPage, resetPageDelay, sort, descending, sources, disabledSources, hotCorner, screen, background, dimming, shortcut, customShortcut, showMenuBarIcon, showDockIcon, optionUninstall, systemLaunchKey, pinchMode, iconStyle }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let sourceVersion = try values.decode(Int.self, forKey: .version)
@@ -76,7 +75,6 @@ struct Layout: Codable, Equatable {
         columns = try values.decode(Int.self, forKey: .columns)
         rows = try values.decode(Int.self, forKey: .rows)
         iconSize = try values.decode(Double.self, forKey: .iconSize)
-        fullscreen = try values.decode(Bool.self, forKey: .fullscreen)
         scrolling = try values.decode(Bool.self, forKey: .scrolling)
         // 新增程序坞隐藏选项默认开启，既有布局升级后与全屏启动台行为一致。
         hideDock = try values.decodeIfPresent(Bool.self, forKey: .hideDock) ?? true

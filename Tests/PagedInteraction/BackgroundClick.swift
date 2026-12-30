@@ -7,7 +7,7 @@ extension PagedInteractionChecks {
         var dismissals = 0
         store.dismiss = { dismissals += 1 }
         store.onAppearanceChanged = {
-            window.styleMask = store.layout.fullscreen ? [.borderless] : [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.styleMask = [.borderless]
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
         }
@@ -28,9 +28,8 @@ extension PagedInteractionChecks {
         func click(_ point: CGPoint, owner: InteractionSurface.Surface) {
             send(.leftMouseDown, point, owner: owner); send(.leftMouseUp, point, owner: owner)
         }
-        for fullscreen in [false, true] {
-            for scrolling in [false, true] {
-                store.layout.fullscreen = fullscreen; store.layout.scrolling = scrolling
+        for scrolling in [false, true] {
+            store.layout.scrolling = scrolling
                 fixture.settle()
                 store.settings = true; fixture.settle()
                 guard let sheet = window.attachedSheet,
@@ -65,7 +64,6 @@ extension PagedInteractionChecks {
                 send(.leftMouseUp, blank, owner: owner)
                 try check(dismissals == before + 1, "拖动及控件点击不能收起启动台")
             }
-        }
         store.layout = original
         let folder = Folder(name: "点击检查", apps: Array(fixture.paths.prefix(2)))
         store.layout.folders = [folder]; store.layout.order = [folder.id] + Array(fixture.paths.dropFirst(2))
@@ -84,6 +82,6 @@ extension PagedInteractionChecks {
         click(CGPoint(x: owner.bounds.midX, y: owner.bounds.midY), owner: owner)
         fixture.settle()
         try check(dismissals == before + 1, "没有搜索结果时点击空白仍应收起启动台")
-        print("PASS: settings Done/background dismissal in window/fullscreen and paged/scrolling modes, control forwarding, drag cancellation, folder boundaries and empty search")
+        print("PASS: settings Done/background dismissal in paged/scrolling modes, control forwarding, drag cancellation, folder boundaries and empty search")
     }
 }

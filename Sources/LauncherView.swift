@@ -118,8 +118,7 @@ struct LauncherView: View {
             LauncherPageControls(store: store, snapshot: snapshot)
                 .accessibilityHidden(snapshot.identity != interactionIdentity)
                 .padding(.top, LauncherChromeMetrics.controlsTop)
-                .padding(.bottom, LauncherChromeMetrics.controlsBottom(
-                    fullscreen: store.layout.fullscreen, hideDock: store.layout.hideDock))
+                .padding(.bottom, LauncherChromeMetrics.controlsBottom(hideDock: store.layout.hideDock))
         }
         .frame(maxWidth: .infinity)
         // 在 FolderMotion 缩放根图层之前测量静止网格；动画过程不应发布新的命中区域。
@@ -128,7 +127,7 @@ struct LauncherView: View {
 
     func scrollingRowHeight(size: CGSize) -> Double {
         let contentHeight = Double(LauncherChromeMetrics.contentHeight(
-            viewport: size.height, fullscreen: store.layout.fullscreen, hideDock: store.layout.hideDock))
+            viewport: size.height, hideDock: store.layout.hideDock))
         return max(125, contentHeight / Double(store.layout.rows))
     }
 

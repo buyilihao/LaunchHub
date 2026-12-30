@@ -31,7 +31,7 @@ class InstallerChecks(unittest.TestCase):
             CFBundlePackageType="APPL",
             CFBundleShortVersionString="2.3.4",
             CFBundleVersion="20",
-            LSMinimumSystemVersion="14.0",
+            LSMinimumSystemVersion="26.0",
         )))
         (contents / "Resources/ReleaseNotes.txt").write_text("自动退出旧版\n保留布局\n", encoding="utf-8")
         executable = contents / "MacOS/Back2Launch"

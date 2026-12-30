@@ -9,7 +9,6 @@ struct LauncherMainMenu: View {
     @ObservedObject var store: Store
     var body: some View {
         Button("设置…") { store.settings = true }
-        Button(store.layout.fullscreen ? "切换到窗口" : "切换到全屏") { store.change { $0.fullscreen.toggle() }; store.onAppearanceChanged?() }
         Button(store.layout.scrolling ? "分页浏览" : "滚动浏览") { store.change { $0.scrolling.toggle() } }
         Divider()
         Button("整理布局…") { store.beginReorganize() }.disabled(!store.query.isEmpty || store.openFolder != nil)

@@ -1,47 +1,29 @@
-// AppDelegate 窗口呈现扩展：管理全屏/窗口模式切换、显隐淡入淡出动画、焦点恢复与系统菜单栏隐藏。
+// AppDelegate 窗口呈现扩展：管理全屏窗口呈现、显隐淡入淡出动画、焦点恢复与系统菜单栏隐藏。
 // 与 LauncherFocus、LauncherMenuBar 协作，保证多桌面、弹窗及 ActivationPolicy 切换时的状态一致。
 import AppKit
 import QuartzCore
 
 extension AppDelegate {
-    /// 按布局设置更新目标屏幕、全屏/窗口样式以及系统菜单栏可见性。
+    /// 按布局设置更新目标屏幕、全屏窗口样式以及系统菜单栏可见性。
     func configureWindow() {
         let screen: NSScreen
         do { screen = try ScreenPlacement.resolve(store.layout.screen) }
         catch { store.error = error.localizedDescription; return }
         if store.presentationScreen != screen { store.presentationScreen = screen }
-        if store.layout.fullscreen {
-            let targetMask: NSWindow.StyleMask = [.borderless]
-            // 置于 Dock 窗口层级之下（dockWindow - 1），覆盖桌面且不遮挡 Dock 与系统浮层。
-            let targetLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
-            let targetBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            if window.styleMask != targetMask { window.styleMask = targetMask }
-            if window.level != targetLevel { window.level = targetLevel }
-            if window.collectionBehavior != targetBehavior { window.collectionBehavior = targetBehavior }
-            if window.frame != screen.frame { window.setFrame(screen.frame, display: true) }
-        } else {
-            let targetMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            if window.styleMask != targetMask {
-                window.styleMask = targetMask
-                window.titlebarAppearsTransparent = true
-                window.titleVisibility = .hidden
-            }
-            if window.level != .normal { window.level = .normal }
-            let minSize = NSSize(width: 800, height: 580)
-            if window.minSize != minSize { window.minSize = minSize }
-            let frame = screen.visibleFrame
-            let targetFrame = NSRect(x: frame.midX - min(1100, frame.width) / 2,
-                                     y: frame.midY - min(760, frame.height) / 2,
-                                     width: min(1100, frame.width),
-                                     height: min(760, frame.height))
-            if window.frame != targetFrame { window.setFrame(targetFrame, display: true) }
-        }
+        let targetMask: NSWindow.StyleMask = [.borderless]
+        // 置于 Dock 窗口层级之下（dockWindow - 1），覆盖桌面且不遮挡 Dock 与系统浮层。
+        let targetLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+        let targetBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        if window.styleMask != targetMask { window.styleMask = targetMask }
+        if window.level != targetLevel { window.level = targetLevel }
+        if window.collectionBehavior != targetBehavior { window.collectionBehavior = targetBehavior }
+        if window.frame != screen.frame { window.setFrame(screen.frame, display: true) }
         updateSystemPresentation()
     }
 
-    /// 仅在全屏模式且启动台实际处于前台激活状态时隐藏系统菜单栏，并按设置隐藏程序坞。
+    /// 仅在启动台实际处于前台激活状态时隐藏系统菜单栏，并按设置隐藏程序坞。
     func updateSystemPresentation(force: Bool = false) {
-        let hideChrome = store.layout.fullscreen && focus.requested && window.isVisible && NSApp.isActive && !NSApp.isHidden
+        let hideChrome = focus.requested && window.isVisible && NSApp.isActive && !NSApp.isHidden
         do { try menuBar.setHidden(hideChrome, force: force && hideChrome) }
         catch { store.error = error.localizedDescription }
         let hideDock = hideChrome && store.layout.hideDock

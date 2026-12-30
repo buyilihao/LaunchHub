@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-107EC3?style=flat-square" alt="macOS 14+" />
+  <img src="https://img.shields.io/badge/macOS-26%2B-107EC3?style=flat-square" alt="macOS 26+" />
   <img src="https://img.shields.io/badge/SwiftUI_%2B_AppKit-Native-DF486A?style=flat-square" alt="SwiftUI + AppKit" />
   <img src="https://img.shields.io/badge/Dependencies-Zero-F08837?style=flat-square" alt="Zero Dependencies" />
 </p>
@@ -111,7 +111,7 @@
 
 ## 顺手交互与原生体验
 
-- **纯原生架构**：基于 SwiftUI + AppKit 开发，零第三方运行时依赖，专为 macOS 14 及以上版本优化。
+- **纯原生架构**：基于 SwiftUI + AppKit 开发，零第三方运行时依赖，专为 macOS 26 及以上版本优化。
 - **实时增量感知**：自动监听 `/Applications`、`/System/Applications`、`~/Applications` 及自定义目录变化，新装应用即时出现，暂时离线的应用保留原位。
 - **高效丝滑渲染**：内置搜索排序缓存与按需分页挂载，应用数量再多也能秒开响应。
 - **快捷操作顺手**：方向键选择、`Return` 启动、`Esc` 逐级返回、`⌘` 单击多选整理，右键支持 Finder 定位、查看原生简介、添加到 Dock 或退出应用。

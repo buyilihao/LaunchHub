@@ -37,24 +37,21 @@ struct GridColumnMetrics: Equatable {
 
 /// 启动台顶部搜索栏与底部控制栏的垂直度量，隐藏程序坞时回收底部为程序坞预留的空间。
 enum LauncherChromeMetrics {
+    static let searchTop: CGFloat = 42
     static let searchHeight: CGFloat = 42
     static let searchBottom: CGFloat = 20
     static let controlsTop: CGFloat = 12
     static let controlsHeight: CGFloat = 36
-    static let controlsBottomWindow: CGFloat = 20
-    static let controlsBottomFullscreenDockVisible: CGFloat = 100
-    static let controlsBottomFullscreenDockHidden: CGFloat = 42
+    static let controlsBottomDockVisible: CGFloat = 100
+    static let controlsBottomDockHidden: CGFloat = 42
 
-    static func searchTop(fullscreen: Bool) -> CGFloat { fullscreen ? 42 : 24 }
-
-    static func controlsBottom(fullscreen: Bool, hideDock: Bool) -> CGFloat {
-        guard fullscreen else { return controlsBottomWindow }
-        return hideDock ? controlsBottomFullscreenDockHidden : controlsBottomFullscreenDockVisible
+    static func controlsBottom(hideDock: Bool) -> CGFloat {
+        hideDock ? controlsBottomDockHidden : controlsBottomDockVisible
     }
 
-    static func contentHeight(viewport: CGFloat, fullscreen: Bool, hideDock: Bool) -> CGFloat {
-        let header = searchTop(fullscreen: fullscreen) + searchHeight + searchBottom
-        let footer = controlsTop + controlsHeight + controlsBottom(fullscreen: fullscreen, hideDock: hideDock)
+    static func contentHeight(viewport: CGFloat, hideDock: Bool) -> CGFloat {
+        let header = searchTop + searchHeight + searchBottom
+        let footer = controlsTop + controlsHeight + controlsBottom(hideDock: hideDock)
         return max(0, viewport - header - footer)
     }
 }

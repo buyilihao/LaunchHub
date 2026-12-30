@@ -42,7 +42,7 @@ struct LauncherSearchBar: View {
         .overlay(Capsule().stroke(.white.opacity(0.22)))
         .launcherControl()
         .accessibilityHidden(!isActive)
-        .padding(.top, LauncherChromeMetrics.searchTop(fullscreen: store.layout.fullscreen))
+        .padding(.top, LauncherChromeMetrics.searchTop)
         .padding(.bottom, LauncherChromeMetrics.searchBottom)
     }
 }
