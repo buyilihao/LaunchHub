@@ -39,6 +39,46 @@ import UniformTypeIdentifiers
             }
         } catch { store.error = "导入失败：\(error.localizedDescription)" }
     }
+    static func importLegacyLaunchpad(store: Store) {
+        do {
+            let host = try store.dialogHost()
+            if let loaded = LegacyLaunchpad.loadDefault() {
+                confirmLegacyImport(snapshot: loaded.snapshot, host: host, store: store)
+            } else {
+                chooseLegacyDatabase(host: host, store: store)
+            }
+        } catch { store.error = "导入失败：\(error.localizedDescription)" }
+    }
+    private static func chooseLegacyDatabase(host: NSWindow, store: Store) {
+        let panel = NSOpenPanel(); panel.allowsMultipleSelection = false
+        panel.message = "选择旧版启动台数据库文件（com.apple.dock.launchpad/db/db）"
+        panel.beginSheetModal(for: host) { [weak store] response in
+            guard let store, response == .OK, let url = panel.url else { return }
+            do {
+                let snapshot = try LegacyLaunchpad.load(from: url)
+                confirmLegacyImport(snapshot: snapshot, host: host, store: store)
+            } catch { store.error = "导入失败：\(error.localizedDescription)" }
+        }
+    }
+    private static func confirmLegacyImport(snapshot: LegacyLaunchpadSnapshot, host: NSWindow, store: Store) {
+        do {
+            let resolver = LegacyLaunchpadAppResolver(apps: store.apps)
+            let result = try LegacyLaunchpad.convert(snapshot, base: store.layout, resolve: resolver.resolve)
+            var details = ["将还原 \(result.applicationCount) 个应用、\(result.folderCount) 个文件夹，共 \(result.pageCount) 页，并切换为自定义排序。"]
+            if !result.skippedTitles.isEmpty {
+                details.append("有 \(result.skippedTitles.count) 个应用未在本机找到，将自动跳过。")
+            }
+            details.append("本机其余已安装应用会追加到布局末尾。现有布局将保存为 layout.before-import.json，外观及其他设置保持不变。")
+            let alert = NSAlert(); alert.messageText = "导入旧版启动台布局？"; alert.informativeText = details.joined()
+            alert.addButton(withTitle: "导入"); alert.addButton(withTitle: "取消")
+            alert.beginSheetModal(for: host) { [weak store] response in
+                guard let store, response == .alertFirstButtonReturn else { return }
+                do {
+                    try store.importBackupPreservingCurrent(result.layout)
+                } catch { store.error = "导入失败：\(error.localizedDescription)" }
+            }
+        } catch { store.error = "导入失败：\(error.localizedDescription)" }
+    }
     static func dialogHost(window: NSWindow?) throws -> NSWindow {
         guard var host = window, host.isVisible else { throw LayoutError.invalid("启动台窗口不可用，无法显示对话框。") }
         // 设置、布局整理与卸载预览本身已是 sheet；需挂载到最深层 sheet 上以保持在置顶启动台窗口之上。

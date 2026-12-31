@@ -14,11 +14,9 @@ struct LauncherMainMenu: View {
         Button("整理布局…") { store.beginReorganize() }.disabled(!store.query.isEmpty || store.openFolder != nil)
         if store.arrangementUndoAvailable { Button("撤销上次整理") { store.undoReorganize() } }
         Button("刷新应用") { store.scan() }
-        Button("导出布局…") { store.exportBackup() }
-        Button("导入布局…") { store.importBackup() }
+        Button("导入旧版启动台布局…") { store.importLegacyLaunchpad() }
         Divider()
         Button("将 Back2Launch 添加到程序坞") { LauncherActions.addToDock(Bundle.main.bundleURL, name: "Back2Launch", store: store) }
-        Button("关闭启动台") { store.dismiss?() }
         Button("退出 Back2Launch") { NSApp.terminate(nil) }
     }
 }

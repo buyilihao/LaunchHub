@@ -117,7 +117,8 @@ struct SettingsView: View {
                         } else if tab == "backup" {
                             Button("导出备份…") { store.exportBackup() }
                             Button("导入备份…") { store.importBackup() }
-                            Text("保留应用排序、文件夹和设置。导入时自动跳过本机未安装的应用，并备份当前布局。").font(.callout).foregroundStyle(.secondary)
+                            Button("导入旧版启动台布局…") { store.importLegacyLaunchpad() }
+                            Text("保留应用排序、文件夹和设置。导入时自动跳过本机未安装的应用，并备份当前布局。旧版启动台导入会优先读取系统残留数据库，不可用时再手动选择数据库文件。").font(.callout).foregroundStyle(.secondary)
                             LabeledContent("已发现应用", value: "\(store.apps.count)")
                         }
                     }.formStyle(.grouped)

@@ -68,6 +68,7 @@ extension Store {
 
     func exportBackup() { LauncherDialogs.exportBackup(store: self) }
     func importBackup() { LauncherDialogs.importBackup(store: self) }
+    func importLegacyLaunchpad() { LauncherDialogs.importLegacyLaunchpad(store: self) }
     func dialogHost() throws -> NSWindow { try LauncherDialogs.dialogHost(window: dialogWindow) }
 
     /// 先将当前磁盘文件备份为导入前快照，再执行备份导入。
