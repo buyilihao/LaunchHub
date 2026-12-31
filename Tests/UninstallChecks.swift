@@ -26,9 +26,9 @@ import Foundation
             try Data(text.utf8).write(to: url)
         }
         try file(app.appendingPathComponent("Contents/Info.plist"), """
-        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.back2launchpad.uninstall</string><key>CFBundleName</key><string>Example</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.launchhub.uninstall</string><key>CFBundleName</key><string>Example</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
         """)
-        let id = "test.back2launchpad.uninstall"
+        let id = "test.launchhub.uninstall"
         let preference = home.appendingPathComponent("Library/Preferences/\(id).plist")
         let appCache = home.appendingPathComponent("Library/Caches/\(id)")
         let unrelated = home.appendingPathComponent("Library/Caches/\(id).unrelated/data")

@@ -27,12 +27,12 @@ from config import DEFAULT_BUNDLE_ID, DEFAULT_SIGNING_DIRECTORY, ReleaseError, s
 from process_utils import stop_process_group, sync_directory
 
 
-COMMON_NAME = "Back2Launch Release Signing"
+COMMON_NAME = "LaunchHub Release Signing"
 PRIVATE_DIRECTORY = Path(DEFAULT_SIGNING_DIRECTORY)
 PUBLIC_PIN_PATH = PRIVATE_DIRECTORY / "signing_identity.json"
 LOCK_PATH = Path(".local/release_builder/signing.lock")
 VALIDITY_DAYS = 7300
-PASSWORD_ENV = "BACK2LAUNCH_SIGNING_P12_PASSWORD"
+PASSWORD_ENV = "LAUNCHHUB_SIGNING_P12_PASSWORD"
 _PUBLIC_FIELDS = frozenset({
     "schema_version", "bundle_id", "common_name", "certificate_sha1",
     "certificate_sha256", "certificate_der_base64", "created_at",
@@ -258,7 +258,7 @@ def _openssl_legacy_flags(openssl: str) -> list[str]:
 
 def generate_signing_material(openssl: str) -> SigningMaterial:
     """在临时目录内用 OpenSSL 生成 3072 位 RSA 自签代码签名证书与密码保护的 `identity.p12` 归档。"""
-    with tempfile.TemporaryDirectory(prefix="back2launch-signing-create-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="launchhub-signing-create-") as temporary:
         directory = Path(temporary)
         config, key, pem, der, archive = (
             directory / name
@@ -266,7 +266,7 @@ def generate_signing_material(openssl: str) -> SigningMaterial:
         )
         config.write_text("\n".join([
             "[req]", "prompt = no", "distinguished_name = subject", "x509_extensions = extensions",
-            "[subject]", f"CN = {COMMON_NAME}", "O = Back2Launch Local Build", "[extensions]",
+            "[subject]", f"CN = {COMMON_NAME}", "O = LaunchHub Local Build", "[extensions]",
             "basicConstraints = critical,CA:TRUE", "keyUsage = critical,digitalSignature,keyCertSign",
             "extendedKeyUsage = codeSigning", "subjectKeyIdentifier = hash", "authorityKeyIdentifier = keyid:always", "",
         ]), encoding="utf-8")

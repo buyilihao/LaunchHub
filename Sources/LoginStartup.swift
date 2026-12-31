@@ -9,13 +9,13 @@ enum LoginStartup {
         switch service.status {
         case .enabled: return
         case .requiresApproval:
-            throw LayoutError.invalid("开机自启动需要在系统设置的“通用 → 登录项”中允许 Back2Launch。")
+            throw LayoutError.invalid("开机自启动需要在系统设置的“通用 → 登录项”中允许 LaunchHub。")
         case .notFound:
-            throw LayoutError.invalid("未找到 Back2Launch 登录项，请确认应用已完整安装。")
+            throw LayoutError.invalid("未找到 LaunchHub 登录项，请确认应用已完整安装。")
         case .notRegistered:
-            throw LayoutError.invalid("Back2Launch 开机自启动注册未生效。")
+            throw LayoutError.invalid("LaunchHub 开机自启动注册未生效。")
         @unknown default:
-            throw LayoutError.invalid("无法识别 Back2Launch 登录项状态。")
+            throw LayoutError.invalid("无法识别 LaunchHub 登录项状态。")
         }
     }
 }

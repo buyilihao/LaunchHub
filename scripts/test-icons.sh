@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/back2launchpad-icon-checks.XXXXXX")
+TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/launchhub-icon-checks.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT
 cp -R Resources/Icons "$TEST_DIR/IconMasters"
 sources=()

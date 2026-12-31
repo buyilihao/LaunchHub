@@ -30,7 +30,7 @@ extension AppDelegate {
     /// 构建状态栏图标与主菜单（包含标准“编辑”菜单，保证搜索框与重命名框支持 Cmd+C/V/X/A）。
     func installStatusAndMenus() {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        status.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "Back2Launch")
+        status.button?.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "LaunchHub")
         status.button?.target = self
         status.button?.action = #selector(statusClick)
         status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -39,7 +39,7 @@ extension AppDelegate {
         menu.addItem(withTitle: "打开启动台", action: #selector(show), keyEquivalent: "")
         menu.addItem(withTitle: "设置…", action: #selector(settings), keyEquivalent: ",")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Back2Launch", action: #selector(quit), keyEquivalent: "q")
+        menu.addItem(withTitle: "退出 LaunchHub", action: #selector(quit), keyEquivalent: "q")
         for item in menu.items { item.target = self }
         NSApp.mainMenu = NSMenu()
         let appMenu = NSMenuItem()

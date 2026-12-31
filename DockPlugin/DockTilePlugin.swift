@@ -4,12 +4,12 @@ import AppKit
 import os
 
 /// 实现 NSDockTilePlugIn，响应 Dock 生命周期与跨进程图标变更通知。
-@objc(Back2LaunchpadDockTile)
-@MainActor final class Back2LaunchpadDockTile: NSObject, @MainActor NSDockTilePlugIn {
+@objc(LaunchHubDockTile)
+@MainActor final class LaunchHubDockTile: NSObject, @MainActor NSDockTilePlugIn {
     private var tile: NSDockTile?
     private var observer: NSObjectProtocol?
     private var appearanceObservation: NSKeyValueObservation?
-    private let logger = Logger(subsystem: "local.back2launch.Back2Launchpad.DockTile", category: "appearance")
+    private let logger = Logger(subsystem: "local.launchhub.LaunchHub.DockTile", category: "appearance")
     func setDockTile(_ dockTile: NSDockTile?) {
         // Dock 卸载插件时会传入 nil，需清理旧观察者与视图以避免泄漏。
         if let observer { DistributedNotificationCenter.default().removeObserver(observer) }
@@ -26,7 +26,7 @@ import os
         guard let tile else { return }
         do {
             let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("Back2Launchpad/layout.json")
+                .appendingPathComponent("LaunchHub/layout.json")
             let style = try IconStyle.read(from: url)
             let appearance = IconAppearance(resolving: NSApp.effectiveAppearance)
             let view = NSImageView(frame: NSRect(origin: .zero, size: tile.size))

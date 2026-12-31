@@ -14,7 +14,7 @@ enum FinderIntegration {
         }.value
         guard permission == noErr else {
             if permission == errAEEventNotPermitted {
-                throw LayoutError.invalid("Finder 自动化权限未获允许。请在系统设置 → 隐私与安全性 → 自动化中允许 Back2Launch 控制 Finder，再重试。")
+                throw LayoutError.invalid("Finder 自动化权限未获允许。请在系统设置 → 隐私与安全性 → 自动化中允许 LaunchHub 控制 Finder，再重试。")
             }
             throw LayoutError.invalid("无法取得 Finder 自动化授权（\(permission)）")
         }
@@ -48,7 +48,7 @@ enum FinderIntegration {
         let result = script.executeAppleEvent(event, error: &error)
         if let error {
             let code = error[NSAppleScript.errorNumber] as? Int
-            if code == -1743 { throw LayoutError.invalid("Finder 自动化权限未获允许。请在系统设置 → 隐私与安全性 → 自动化中允许 Back2Launch 控制 Finder，再重试。") }
+            if code == -1743 { throw LayoutError.invalid("Finder 自动化权限未获允许。请在系统设置 → 隐私与安全性 → 自动化中允许 LaunchHub 控制 Finder，再重试。") }
             throw LayoutError.invalid("Finder 简介失败：\(error[NSAppleScript.errorMessage] ?? error)（\(code.map(String.init) ?? "未知错误码")）")
         }
         guard result.booleanValue else { throw LayoutError.invalid("Finder 未确认简介窗口已显示") }

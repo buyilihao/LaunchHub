@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "product": {
-    "app_id": "local.back2launch.Back2Launchpad",
-    "product_id": "back2launch",
-    "display_name": "Back2Launch",
-    "artifact_prefix": "Back2Launch",
+    "app_id": "local.launchhub.LaunchHub",
+    "product_id": "launchhub",
+    "display_name": "LaunchHub",
+    "artifact_prefix": "LaunchHub",
     "channel": "direct"
   },
   "platform": "macos",
@@ -20,8 +20,8 @@
     "resident_background": true,
     "package_format": "pkg",
     "install_location": "/Applications",
-    "app_bundle_name": "Back2Launch.app",
-    "package_id": "local.back2launch.Back2Launchpad.installer",
+    "app_bundle_name": "LaunchHub.app",
+    "package_id": "local.launchhub.LaunchHub.installer",
     "installer_flow_version": 2,
     "auto_close": true,
     "auto_launch": true
@@ -30,9 +30,9 @@
     "strategy": "persistent-self-signed",
     "directory": "release_signing/identity",
     "public_pin_path": "release_signing/identity/signing_identity.json",
-    "common_name": "Back2Launch Release Signing",
-    "bundle_id": "local.back2launch.Back2Launchpad",
-    "dock_plugin_id": "local.back2launch.Back2Launchpad.DockTile",
+    "common_name": "LaunchHub Release Signing",
+    "bundle_id": "local.launchhub.LaunchHub",
+    "dock_plugin_id": "local.launchhub.LaunchHub.DockTile",
     "entitlements_path": null
   },
   "history_path": "config/release/release_history.json",

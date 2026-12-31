@@ -106,14 +106,14 @@ def _compile_and_sign_app(
         ["/bin/bash", "scripts/build.sh"],
         cwd=snapshot,
         env={
-            "BACK2LAUNCH_BUILD_VERSION": config["version"],
-            "BACK2LAUNCH_BUILD_NUMBER": str(build_number),
-            "BACK2LAUNCH_SIGN_FINGERPRINT": identity.fingerprint,
-            "BACK2LAUNCH_SIGN_KEYCHAIN": str(identity.keychain),
+            "LAUNCHHUB_BUILD_VERSION": config["version"],
+            "LAUNCHHUB_BUILD_NUMBER": str(build_number),
+            "LAUNCHHUB_SIGN_FINGERPRINT": identity.fingerprint,
+            "LAUNCHHUB_SIGN_KEYCHAIN": str(identity.keychain),
         },
     )
 
-    app = snapshot / "dist/Back2Launch.app"
+    app = snapshot / "dist/LaunchHub.app"
     info_path = app / "Contents/Info.plist"
     info = plistlib.loads(info_path.read_bytes())
     if info.get("CFBundleIdentifier") != DEFAULT_BUNDLE_ID:
@@ -126,7 +126,7 @@ def _compile_and_sign_app(
     )
 
     emit("stage", "由内向外执行固定身份代码签名", progress=0.62)
-    plugin = app / "Contents/PlugIns/Back2LaunchpadDockTile.docktileplugin"
+    plugin = app / "Contents/PlugIns/LaunchHubDockTile.docktileplugin"
     # 必须先签内层 DockTile 插件再签外层主应用，并显式将 Designated Requirement 绑定到证书 SHA-1 与 Bundle ID。
     for bundle, identifier in ((plugin, DEFAULT_DOCK_PLUGIN_ID), (app, DEFAULT_BUNDLE_ID)):
         requirement = f'=designated => anchor H"{identity.fingerprint}" and identifier "{identifier}"'
@@ -182,7 +182,7 @@ def _build_release_record(
         "installation": {
             "resident_background": True,
             "package_format": "pkg",
-            "install_location": "/Applications/Back2Launch.app",
+            "install_location": "/Applications/LaunchHub.app",
             "installer_flow_version": int(project_config["installation"]["installer_flow_version"]),
             "package_id": PACKAGE_ID,
             "package_version": config["version"],
@@ -237,7 +237,7 @@ def _publish_and_commit_pkg(
     final_pkg = output_dir / filename
 
     # 先拷贝到目标输出目录同文件系统下的隐藏暂存文件，确保跨卷交付也能原子重命名且不遗留半成品。
-    staged_fd, staged_name = tempfile.mkstemp(prefix=".back2launch-staging-", suffix=".pkg", dir=output_dir)
+    staged_fd, staged_name = tempfile.mkstemp(prefix=".launchhub-staging-", suffix=".pkg", dir=output_dir)
     os.close(staged_fd)
     staged_pkg = Path(staged_name)
     try:

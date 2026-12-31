@@ -29,7 +29,7 @@ struct SystemLaunchKeyFilter {
     func setEnabled(_ enabled: Bool) throws {
         if !enabled { stop(); return }
         guard AXIsProcessTrusted() else {
-            throw LayoutError.invalid("系统 F4 键需要辅助功能权限。请在系统设置 → 隐私与安全性 → 辅助功能中允许 Back2Launch，然后重新开启此选项。")
+            throw LayoutError.invalid("系统 F4 键需要辅助功能权限。请在系统设置 → 隐私与安全性 → 辅助功能中允许 LaunchHub，然后重新开启此选项。")
         }
         if isRunning { return }
         stop()

@@ -16,8 +16,8 @@ struct LauncherMainMenu: View {
         Button("刷新应用") { store.scan() }
         Button("导入旧版启动台布局…") { store.importLegacyLaunchpad() }
         Divider()
-        Button("将 Back2Launch 添加到程序坞") { LauncherActions.addToDock(Bundle.main.bundleURL, name: "Back2Launch", store: store) }
-        Button("退出 Back2Launch") { NSApp.terminate(nil) }
+        Button("将 LaunchHub 添加到程序坞") { LauncherActions.addToDock(Bundle.main.bundleURL, name: "LaunchHub", store: store) }
+        Button("退出 LaunchHub") { NSApp.terminate(nil) }
     }
 }
 

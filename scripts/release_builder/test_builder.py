@@ -45,13 +45,13 @@ class BuilderChecks(unittest.TestCase):
         checked = validate_config(config, self.project_config)
         self.assertEqual(checked["version"], "1.10.0")
         self.assertEqual(checked["release_notes"], "第一行\n第二行")
-        self.assertEqual(checked["artifact_prefix"], "Back2Launch")
+        self.assertEqual(checked["artifact_prefix"], "LaunchHub")
         self.assertGreater(parse_version("1.10.0"), parse_version("1.9.0"))
 
         rid1 = str(uuid.uuid4())
         rid2 = str(uuid.uuid4())
-        f1 = pkg_filename("Back2Launch", "1.10.0", rid1)
-        f2 = pkg_filename("Back2Launch", "1.10.0", rid2)
+        f1 = pkg_filename("LaunchHub", "1.10.0", rid1)
+        f2 = pkg_filename("LaunchHub", "1.10.0", rid2)
         self.assertTrue(f1.endswith(".pkg"))
         self.assertIn("-arm64-", f1)
         self.assertNotEqual(f1, f2)
@@ -85,7 +85,7 @@ class BuilderChecks(unittest.TestCase):
                 enforce_supported_host()
 
     def test_source_isolation_and_lock(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-builder-check-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-builder-check-") as temp:
             root = Path(temp) / "root"
             root.mkdir()
             work = Path(temp) / "work"
@@ -116,11 +116,11 @@ class BuilderChecks(unittest.TestCase):
                 pass
 
     def test_exclusive_publish_refuses_overwrite(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-publish-excl-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-publish-excl-") as temp:
             out = Path(temp)
             staged1 = out / ".stage-1.pkg"
             staged2 = out / ".stage-2.pkg"
-            target = out / "Back2Launch-1.0.8-arm64-deadbeef.pkg"
+            target = out / "LaunchHub-1.0.8-arm64-deadbeef.pkg"
             staged1.write_text("pkg-1")
             exclusive_publish_file(staged1, target)
             self.assertEqual(target.read_text(), "pkg-1")
@@ -133,7 +133,7 @@ class BuilderChecks(unittest.TestCase):
             self.assertEqual(staged2.read_text(), "pkg-2")
 
     def test_signing_material_roundtrip_corruption_and_passive_keychain_states(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-signing-check-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-signing-check-") as temp:
             root = Path(temp)
             directory = root / DEFAULT_SIGNING_DIRECTORY
             directory.parent.mkdir()
@@ -180,7 +180,7 @@ class BuilderChecks(unittest.TestCase):
 
     def test_cancel_stops_owned_child(self):
         import time
-        with tempfile.TemporaryDirectory(prefix="back2launch-cancel-check-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-cancel-check-") as temp:
             pidfile = Path(temp) / "pid"
             child_code = (
                 "import os,time;from pathlib import Path;"

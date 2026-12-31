@@ -11,7 +11,7 @@ import AppKit
         configuration.activates = true
         configuration.hides = false
         NSWorkspace.shared.openApplication(at: url, configuration: configuration) { application, error in
-            let failure = error ?? (application == nil ? NSError(domain: "Back2Launchpad.ApplicationLaunching", code: 1,
+            let failure = error ?? (application == nil ? NSError(domain: "LaunchHub.ApplicationLaunching", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "系统未返回已启动的应用：\(url.path)"]) : nil)
             Task { @MainActor in completion(failure) }
         }

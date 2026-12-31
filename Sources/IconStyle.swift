@@ -25,7 +25,7 @@ enum IconStyle: String, CaseIterable, Identifiable {
         case .rocket: return "rocket"
         }
     }
-    static let changed = Notification.Name("local.back2launch.Back2Launchpad.IconChanged")
+    static let changed = Notification.Name("local.launchhub.LaunchHub.IconChanged")
     /// 全新安装及不含 iconStyle 字段的旧版布局默认使用经典图标（.classic）。
     static func read(from url: URL) throws -> IconStyle {
         if !FileManager.default.fileExists(atPath: url.path) { return .classic }

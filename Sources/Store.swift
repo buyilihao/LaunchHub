@@ -112,7 +112,7 @@ import SwiftUI
 
     init(stateURL: URL? = nil, openApplication: @escaping ApplicationLaunching.Open = ApplicationLaunching.open) {
         self.openApplication = openApplication
-        repository = LayoutRepository(url: stateURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Back2Launchpad/layout.json"))
+        repository = LayoutRepository(url: stateURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LaunchHub/layout.json"))
         do {
             if let saved = try repository.load() { layout = saved }
             else { needsFirstLaunchSetup = true }

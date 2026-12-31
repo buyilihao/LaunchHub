@@ -66,7 +66,7 @@ def make_v2_record(
                 "format": "pkg",
                 "platform": "macos",
                 "architecture": "arm64",
-                "filename": f"Back2Launch-{version}-arm64-{rid[:8]}.pkg",
+                "filename": f"LaunchHub-{version}-arm64-{rid[:8]}.pkg",
                 "size_bytes": 1024,
                 "sha256": pkg_sha256,
                 "manifest_id": rid,
@@ -75,7 +75,7 @@ def make_v2_record(
         "installation": {
             "resident_background": True,
             "package_format": "pkg",
-            "install_location": "/Applications/Back2Launch.app",
+            "install_location": "/Applications/LaunchHub.app",
             "installer_flow_version": 2,
             "package_id": DEFAULT_BUNDLE_ID + ".installer",
             "package_version": version,
@@ -98,7 +98,7 @@ def make_v2_record(
             "status": "verified",
             "strategy": "persistent-self-signed",
             "certificate_sha1": "0123456789ABCDEF0123456789ABCDEF01234567",
-            "common_name": "Back2Launch Release Signing",
+            "common_name": "LaunchHub Release Signing",
             "identifier": DEFAULT_BUNDLE_ID,
             "cdhash": cdhash,
             "dock_plugin_cdhash": "e" * 40,
@@ -136,7 +136,7 @@ class HistoryChecks(unittest.TestCase):
         with self.assertRaisesRegex(ReleaseError, "cdhash"):
             validate_record(bad_cdhash)
 
-        with tempfile.TemporaryDirectory(prefix="back2launch-conflict-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-conflict-") as temp:
             root = Path(temp)
             hp = history_path(root, self.project_config)
             hp.parent.mkdir(parents=True)
@@ -145,7 +145,7 @@ class HistoryChecks(unittest.TestCase):
                 read_history_document(root, self.project_config)
 
     def test_transactional_commit_idempotency_same_version_rebuild_and_rollback(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-tx-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-tx-") as temp:
             root = Path(temp)
             r1 = make_v2_record(version="1.0.8", build_number=15, notes="首次构建", published_at="2026-12-18T15:00:00+00:00")
             commit_release_transaction(root, self.project_config, r1)
@@ -187,9 +187,9 @@ class HistoryChecks(unittest.TestCase):
             self.assertEqual(history_path(root, self.project_config).read_bytes(), original_history)
 
     def test_pending_commit_recovery_verifies_sha256_and_completes(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-recover-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-recover-") as temp:
             root = Path(temp)
-            pkg = root / "dist/Back2Launch-1.0.8-arm64-12345678.pkg"
+            pkg = root / "dist/LaunchHub-1.0.8-arm64-12345678.pkg"
             pkg.parent.mkdir(parents=True)
             pkg.write_bytes(b"real-pkg-bytes")
             pkg_sha = hashlib.sha256(b"real-pkg-bytes").hexdigest()
@@ -218,7 +218,7 @@ class HistoryChecks(unittest.TestCase):
             self.assertIn(rid, read_local_artifacts(root))
 
     def test_git_clone_retains_history_and_reports_missing_local_artifact(self):
-        with tempfile.TemporaryDirectory(prefix="back2launch-history-git-") as temp:
+        with tempfile.TemporaryDirectory(prefix="launchhub-history-git-") as temp:
             base = Path(temp)
             root = base / "source"
             root.mkdir()

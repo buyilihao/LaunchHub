@@ -61,7 +61,7 @@ final class LauncherWindow: NSWindow {
             NSApp.setActivationPolicy(initialPolicy)
         }
         window = LauncherWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.title = "Back2Launch"; window.isReleasedWhenClosed = false; window.delegate = self
+        window.title = "LaunchHub"; window.isReleasedWhenClosed = false; window.delegate = self
         window.backgroundColor = .clear; window.isOpaque = false; window.hasShadow = false
         store.dialogWindow = window
 

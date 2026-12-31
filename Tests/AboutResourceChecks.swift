@@ -27,7 +27,7 @@ private struct AboutFixture: View {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let bundleURL = root.appendingPathComponent("AboutFixture.bundle")
         try FileManager.default.createDirectory(at: bundleURL.appendingPathComponent("Contents"), withIntermediateDirectories: true)
-        let info: [String: String] = ["CFBundleIdentifier": "local.back2launch.about-resource-check", "CFBundleShortVersionString": "1.2.3"]
+        let info: [String: String] = ["CFBundleIdentifier": "local.launchhub.about-resource-check", "CFBundleShortVersionString": "1.2.3"]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             .write(to: bundleURL.appendingPathComponent("Contents/Info.plist"))
         guard let bundle = Bundle(url: bundleURL) else { throw NSError(domain: "关于页测试包无法读取", code: 1) }
@@ -61,7 +61,7 @@ private struct AboutFixture: View {
         let missingVersionBundleURL = root.appendingPathComponent("MissingVersion.bundle")
         try FileManager.default.createDirectory(at: missingVersionBundleURL.appendingPathComponent("Contents"),
                                                 withIntermediateDirectories: true)
-        let missingInfo: [String: String] = ["CFBundleIdentifier": "local.back2launch.about-resource-check-missing"]
+        let missingInfo: [String: String] = ["CFBundleIdentifier": "local.launchhub.about-resource-check-missing"]
         try PropertyListSerialization.data(fromPropertyList: missingInfo, format: .xml, options: 0)
             .write(to: missingVersionBundleURL.appendingPathComponent("Contents/Info.plist"))
         guard let missingVersionBundle = Bundle(url: missingVersionBundleURL) else { throw NSError(domain: "缺失版本测试包无法读取", code: 1) }

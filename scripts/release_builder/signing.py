@@ -1,4 +1,4 @@
-"""Back2Launch 发布专用的单一固定本地签名身份管理。
+"""LaunchHub 发布专用的单一固定本地签名身份管理。
 
 被动检查（`inspect_signing`）仅校验仓库签名材料并执行只读 Keychain 查询，不修改信任设置、
 不触发系统弹窗，准确区分 ready、needs_trust（CSSMERR_TP_NOT_TRUSTED）、needs_import、
@@ -228,7 +228,7 @@ def resolve_signing(
             raise ReleaseError("导入后未找到与公开指纹对应的证书及私钥；签名材料已保留。")
         if expected not in inventory[2]:
             emit("stage", "授权该固定自签证书的代码签名用途，macOS 可能要求钥匙串确认")
-            with tempfile.TemporaryDirectory(prefix="back2launch-signing-trust-") as temporary:
+            with tempfile.TemporaryDirectory(prefix="launchhub-signing-trust-") as temporary:
                 certificate = Path(temporary) / "certificate.der"
                 certificate.write_bytes(material.certificate_der)
                 _run(
@@ -253,7 +253,7 @@ def create_signing(root: Path, emit: Callable) -> dict:
             raise ReleaseError("固定签名已存在；请使用现有身份构建。")
         _check_inventory(_inventory(security, _keychain(security)), None)
         (root / DEFAULT_SIGNING_DIRECTORY).parent.mkdir(parents=True, exist_ok=True)
-        emit("stage", "创建 Back2Launch 专属固定自签名证书")
+        emit("stage", "创建 LaunchHub 专属固定自签名证书")
         material = _generate(openssl)
         _persist(root, material)
     return inspect_signing(root)

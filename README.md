@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/cover.jpg" alt="Back2Launch — 找回 Mac 上的 Launchpad" width="100%" />
+  <img src="assets/cover.jpg" alt="LaunchHub — 找回 Mac 上的 Launchpad" width="100%" />
 </p>
 
-<h1 align="center">Back2Launch</h1>
+<h1 align="center">LaunchHub</h1>
 
 <p align="center">
   <strong>专为 macOS 打造的原生启动台</strong><br />

@@ -70,10 +70,10 @@ import AppKit
         // Exercise the complete accepted path against the real Dock parser and
         // Trash service, using only a unique task-owned application bundle.
         let fm = FileManager.default
-        let app = root.appendingPathComponent("Back2Launch-Uninstall-\(UUID().uuidString).app", isDirectory: true)
+        let app = root.appendingPathComponent("LaunchHub-Uninstall-\(UUID().uuidString).app", isDirectory: true)
         let contents = app.appendingPathComponent("Contents", isDirectory: true)
         try fm.createDirectory(at: contents, withIntermediateDirectories: true)
-        let info = ["CFBundleIdentifier": "local.back2launch.uninstall-fixture", "CFBundlePackageType": "APPL"]
+        let info = ["CFBundleIdentifier": "local.launchhub.uninstall-fixture", "CFBundlePackageType": "APPL"]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
         let trash = try fm.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: app, create: false)
             .appendingPathComponent(app.lastPathComponent, isDirectory: true)

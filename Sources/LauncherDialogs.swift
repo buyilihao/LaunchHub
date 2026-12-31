@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// 封装 NSSavePanel、NSOpenPanel 与 NSAlert 的 sheet 展示逻辑。
 @MainActor enum LauncherDialogs {
     static func exportBackup(store: Store) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = "Back2Launch.json"; panel.allowedContentTypes = [.json]
+        let panel = NSSavePanel(); panel.nameFieldStringValue = "LaunchHub.json"; panel.allowedContentTypes = [.json]
         do {
             let host = try store.dialogHost()
             panel.beginSheetModal(for: host) { [weak store] response in

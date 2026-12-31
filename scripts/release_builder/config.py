@@ -7,12 +7,12 @@ import re
 
 BUILDER_VERSION = "2.0.0"
 PROJECT_CONFIG_RELATIVE = Path("config/release/project_config.json")
-DEFAULT_BUNDLE_ID = "local.back2launch.Back2Launchpad"
-DEFAULT_DOCK_PLUGIN_ID = "local.back2launch.Back2Launchpad.DockTile"
+DEFAULT_BUNDLE_ID = "local.launchhub.LaunchHub"
+DEFAULT_DOCK_PLUGIN_ID = "local.launchhub.LaunchHub.DockTile"
 DEFAULT_SIGNING_DIRECTORY = "release_signing/identity"
-DEFAULT_PRODUCT_ID = "back2launch"
+DEFAULT_PRODUCT_ID = "launchhub"
 DEFAULT_CHANNEL = "direct"
-DEFAULT_ARTIFACT_PREFIX = "Back2Launch"
+DEFAULT_ARTIFACT_PREFIX = "LaunchHub"
 
 _SEMVER_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")

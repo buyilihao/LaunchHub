@@ -99,7 +99,7 @@ def verify_pkg_payload(
     work: Path,
     run: Callable = default_run,
 ) -> dict:
-    """终验 `.pkg` 解包后的 `Back2Launch.app`：核对 Info.plist、更新说明，并对 DockTile 插件与主应用逐一执行签名校验。"""
+    """终验 `.pkg` 解包后的 `LaunchHub.app`：核对 Info.plist、更新说明，并对 DockTile 插件与主应用逐一执行签名校验。"""
     info_path = extracted_app / "Contents/Info.plist"
     info = plistlib.loads(info_path.read_bytes())
     if info.get("CFBundleIdentifier") != DEFAULT_BUNDLE_ID:
@@ -116,7 +116,7 @@ def verify_pkg_payload(
     if actual_notes != expected_notes:
         raise ReleaseError("最终 PKG 内更新说明与本次提交不一致。")
 
-    plugin = extracted_app / "Contents/PlugIns/Back2LaunchpadDockTile.docktileplugin"
+    plugin = extracted_app / "Contents/PlugIns/LaunchHubDockTile.docktileplugin"
     if not plugin.is_dir():
         raise ReleaseError("最终 PKG 内应用缺少 DockTile 插件。")
 
@@ -124,7 +124,7 @@ def verify_pkg_payload(
         plugin,
         expected_identifier=DEFAULT_DOCK_PLUGIN_ID,
         expected_fingerprint=expected_fingerprint,
-        expected_executable_name="Back2LaunchpadDockTile",
+        expected_executable_name="LaunchHubDockTile",
         expected_entitlements=None,
         work=work,
         tag="plugin",
@@ -134,7 +134,7 @@ def verify_pkg_payload(
         extracted_app,
         expected_identifier=DEFAULT_BUNDLE_ID,
         expected_fingerprint=expected_fingerprint,
-        expected_executable_name="Back2Launch",
+        expected_executable_name="LaunchHub",
         expected_entitlements=None,
         work=work,
         tag="app",

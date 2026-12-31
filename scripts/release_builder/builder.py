@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Back2Launch 发布构建命令行后端入口。
+"""LaunchHub 发布构建命令行后端入口。
 
 通过 stdout 输出 JSON 行结构化事件：
   - status、signing、stage、log、result、commit_failed、error、cancelled
@@ -122,7 +122,7 @@ def emit_status(root: Path, project_config: dict) -> None:
 
 def main() -> int:
     """解析 CLI 子动作并分发执行，统一将取消与异常转为 JSON 行事件和退出码。"""
-    parser = argparse.ArgumentParser(description="Back2Launch Release Builder Backend")
+    parser = argparse.ArgumentParser(description="LaunchHub Release Builder Backend")
     parser.add_argument("--root", required=True)
     parser.add_argument(
         "--action",

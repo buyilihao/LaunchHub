@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/back2launchpad-arrange-tests.XXXXXX")
+TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/launchhub-arrange-tests.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT
 sources=()
 for source in Sources/*.swift; do

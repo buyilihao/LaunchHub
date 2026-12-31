@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
   "product": {
-    "app_id": "local.back2launch.Back2Launchpad",
-    "product_id": "back2launch",
+    "app_id": "local.launchhub.LaunchHub",
+    "product_id": "launchhub",
     "channel": "direct"
   },
   "current_release_id": null,

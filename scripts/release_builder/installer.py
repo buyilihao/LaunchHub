@@ -1,4 +1,4 @@
-"""常驻后台应用 Back2Launch 的原生 macOS `.pkg` 安装包构建与解包校验。"""
+"""常驻后台应用 LaunchHub 的原生 macOS `.pkg` 安装包构建与解包校验。"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,16 +8,16 @@ import xml.etree.ElementTree as ET
 
 from config import DEFAULT_BUNDLE_ID, ReleaseError
 
-COMPONENT_NAME = "Back2Launch-component.pkg"
+COMPONENT_NAME = "LaunchHub-component.pkg"
 PACKAGE_ID = DEFAULT_BUNDLE_ID + ".installer"
 
 
 def expand_installer(package: Path, destination: Path, run) -> Path:
-    """使用 `pkgutil --expand-full` 完整解包 `.pkg`，并校验载荷内 `Back2Launch.app` 的 Bundle ID。"""
+    """使用 `pkgutil --expand-full` 完整解包 `.pkg`，并校验载荷内 `LaunchHub.app` 的 Bundle ID。"""
     run(["pkgutil", "--expand-full", package, destination], capture=True)
-    app = destination / COMPONENT_NAME / "Payload/Back2Launch.app"
+    app = destination / COMPONENT_NAME / "Payload/LaunchHub.app"
     if not app.is_dir():
-        raise ReleaseError("安装包解包后缺少 Back2Launch.app 载荷。")
+        raise ReleaseError("安装包解包后缺少 LaunchHub.app 载荷。")
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     if info.get("CFBundleIdentifier") != DEFAULT_BUNDLE_ID:
         raise ReleaseError("安装包中的应用标识不匹配。")
@@ -50,7 +50,7 @@ def create_installer(
     shutil.copytree(app, payload / app.name, symlinks=True)
 
     components = work / "installer-components.plist"
-    # 强制原地升级 `/Applications/Back2Launch.app`，禁止安装器自动重定位到其他路径。
+    # 强制原地升级 `/Applications/LaunchHub.app`，禁止安装器自动重定位到其他路径。
     components.write_bytes(plistlib.dumps([dict(
         RootRelativeBundlePath=app.name,
         BundleIsRelocatable=False,
@@ -95,7 +95,7 @@ def create_installer(
 
     tree = ET.parse(distribution)
     root = tree.getroot()
-    ET.SubElement(root, "title").text = "Back2Launch"
+    ET.SubElement(root, "title").text = "LaunchHub"
     domains = root.find("domains")
     if domains is None:
         domains = ET.SubElement(root, "domains")

@@ -16,7 +16,7 @@ extension ApplicationSourceChecks {
     static func application(at url: URL) throws {
         try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
         let info: [String: Any] = ["CFBundlePackageType": "APPL", "CFBundleName": url.deletingPathExtension().lastPathComponent,
-                                   "CFBundleIdentifier": "local.back2launch.source-check." + UUID().uuidString]
+                                   "CFBundleIdentifier": "local.launchhub.source-check." + UUID().uuidString]
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: url.appendingPathComponent("Contents/Info.plist"))
     }
     static func alias(at url: URL, to target: URL, includesSavedPath: Bool = false) throws {

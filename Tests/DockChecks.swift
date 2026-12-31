@@ -18,7 +18,7 @@ import AppKit
         let app = root.appendingPathComponent("测试 App #1.app", isDirectory: true)
         let contents = app.appendingPathComponent("Contents", isDirectory: true)
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
-        let plist: [String: Any] = ["CFBundlePackageType": "APPL", "CFBundleIdentifier": "local.back2launchpad.dock-test", "CFBundleName": "Dock Test"]
+        let plist: [String: Any] = ["CFBundlePackageType": "APPL", "CFBundleIdentifier": "local.launchhub.dock-test", "CFBundleName": "Dock Test"]
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
         let spacer: [String: Any] = ["GUID": 5, "tile-type": "spacer-tile", "tile-data": ["future-value": Data([1, 2, 3])]]
         let existing: [String: Any] = ["GUID": 6, "tile-type": "file-tile", "custom": "preserve", "tile-data": ["file-data": ["_CFURLString": "/Applications/Old App.app", "_CFURLStringType": 0], "book": Data([4, 5])]]
@@ -28,7 +28,7 @@ import AppKit
         guard let data = candidate[2]["tile-data"] as? [String: Any] else { throw LayoutError.invalid("新项目数据缺失") }
         let decoded = try DockIntegration.fileURL(in: data)
         try check(decoded == app, "中文、空格和 # 的文件 URL 未往返：\(decoded.absoluteString) != \(app.absoluteString)")
-        try check(data["file-type"] as? Int == 41 && data["bundle-identifier"] as? String == "local.back2launchpad.dock-test", "应用记录类型或标识错误")
+        try check(data["file-type"] as? Int == 41 && data["bundle-identifier"] as? String == "local.launchhub.dock-test", "应用记录类型或标识错误")
         try check(try DockIntegration.contains(app, in: candidate), "未检测已有路径")
         let duplicate = try DockIntegration.appending(app, name: "另一个显示名", to: candidate)
         try check(NSArray(array: duplicate).isEqual(to: candidate), "重复添加不应更名、排序或重复写入")

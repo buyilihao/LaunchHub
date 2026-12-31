@@ -1,4 +1,4 @@
-# Back2Launch 固定发布签名
+# LaunchHub 固定发布签名
 
 本公开仓库**不包含**任何私钥、证书或归档密码。`release_signing/identity/` 目录已在根 `.gitignore` 中忽略，用于在本机保存您自行初始化的固定自签名身份：
 
@@ -6,7 +6,7 @@
 - `identity.json`：归档密码、摘要及证书记录（严禁提交到公开仓库）。
 - `signing_identity.json`：公开证书、40 位大写 SHA-1 指纹与创建时间。
 
-证书名称固定为 `Back2Launch Release Signing`，应用 Bundle ID 固定为 `local.back2launch.Back2Launchpad`，Dock 插件标识为 `local.back2launch.Back2Launchpad.DockTile`。
+证书名称固定为 `LaunchHub Release Signing`，应用 Bundle ID 固定为 `local.launchhub.LaunchHub`，Dock 插件标识为 `local.launchhub.LaunchHub.DockTile`。
 
 ## 首次本地初始化
 

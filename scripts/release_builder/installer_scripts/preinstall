@@ -2,18 +2,18 @@
 set -euo pipefail
 
 if [[ $# -lt 3 || "$3" != /* ]]; then
-    echo "Back2Launch: 缺少有效的安装目标卷。" >&2
+    echo "LaunchHub: 缺少有效的安装目标卷。" >&2
     exit 1
 fi
 
-raw_application="${3%/}/Applications/Back2Launch.app"
-raw_executable="$raw_application/Contents/MacOS/Back2Launch"
+raw_application="${3%/}/Applications/LaunchHub.app"
+raw_executable="$raw_application/Contents/MacOS/LaunchHub"
 apps_dir="${3%/}/Applications"
 if [[ -d "$apps_dir" ]]; then
     apps_dir="$(cd "$apps_dir" && pwd -P)"
 fi
-application="$apps_dir/Back2Launch.app"
-executable="$application/Contents/MacOS/Back2Launch"
+application="$apps_dir/LaunchHub.app"
+executable="$application/Contents/MacOS/LaunchHub"
 
 # First-time install: no previous bundle exists.
 if [[ ! -d "$application" ]]; then
@@ -65,7 +65,7 @@ while read -r uid pid; do
 done <<< "$running"
 
 if (( ${#other_users[@]} > 0 )); then
-    echo "Back2Launch: 检测到其他登录用户正在运行 $application（${other_users[*]}），无法安全覆盖，请先退出后重试。" >&2
+    echo "LaunchHub: 检测到其他登录用户正在运行 $application（${other_users[*]}），无法安全覆盖，请先退出后重试。" >&2
     exit 1
 fi
 
@@ -73,7 +73,7 @@ if (( ${#own_pids[@]} == 0 )); then
     exit 0
 fi
 
-bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$application/Contents/Info.plist" 2>/dev/null || echo "local.back2launch.Back2Launchpad")
+bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$application/Contents/Info.plist" 2>/dev/null || echo "local.launchhub.LaunchHub")
 
 # Request orderly application termination in the desktop user's session.
 if [[ "$console_uid" =~ ^[0-9]+$ && "$console_uid" -ne 0 ]]; then
@@ -96,5 +96,5 @@ for attempt in $(seq 1 40); do
     /bin/sleep 0.25
 done
 
-echo "Back2Launch: 旧版程序未能正常退出，已中止覆盖安装以保护未保存状态。" >&2
+echo "LaunchHub: 旧版程序未能正常退出，已中止覆盖安装以保护未保存状态。" >&2
 exit 1

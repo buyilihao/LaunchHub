@@ -17,30 +17,30 @@ from installer import COMPONENT_NAME, PACKAGE_ID, create_installer, expand_insta
 class InstallerChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary = tempfile.TemporaryDirectory(prefix="back2launch-installer-check-")
+        cls.temporary = tempfile.TemporaryDirectory(prefix="launchhub-installer-check-")
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.root = Path(cls.temporary.name)
-        cls.app = cls.root / "source/Back2Launch.app"
+        cls.app = cls.root / "source/LaunchHub.app"
         contents = cls.app / "Contents"
         (contents / "Resources").mkdir(parents=True)
         (contents / "MacOS").mkdir()
         (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleIdentifier=DEFAULT_BUNDLE_ID,
-            CFBundleName="Back2Launch",
-            CFBundleExecutable="Back2Launch",
+            CFBundleName="LaunchHub",
+            CFBundleExecutable="LaunchHub",
             CFBundlePackageType="APPL",
             CFBundleShortVersionString="2.3.4",
             CFBundleVersion="20",
             LSMinimumSystemVersion="26.0",
         )))
         (contents / "Resources/ReleaseNotes.txt").write_text("自动退出旧版\n保留布局\n", encoding="utf-8")
-        executable = contents / "MacOS/Back2Launch"
+        executable = contents / "MacOS/LaunchHub"
         executable.write_text("#!/bin/sh\nexit 0\n")
         executable.chmod(0o755)
         (contents / "Resources/notes-link").symlink_to("ReleaseNotes.txt")
         cls.work = cls.root / "work"
         cls.work.mkdir()
-        cls.package = cls.root / "Back2Launch-2.3.4-arm64-deadbeef.pkg"
+        cls.package = cls.root / "LaunchHub-2.3.4-arm64-deadbeef.pkg"
         cls.extracted = create_installer(cls.app, cls.package, cls.work, "arm64", run)
 
     def test_real_package_structure_scripts_and_arm64_only(self):
@@ -87,19 +87,19 @@ class InstallerChecks(unittest.TestCase):
 
     def test_preinstall_gracefully_stops_running_app_and_postinstall_verifies_launch(self):
         volume = self.root / "launch-volume"
-        app = volume / "Applications/Back2Launch.app"
+        app = volume / "Applications/LaunchHub.app"
         shutil.copytree(self.app, app, symlinks=True)
         info_path = app / "Contents/Info.plist"
         info = plistlib.loads(info_path.read_bytes())
-        info["CFBundleIdentifier"] = "local.back2launch.Back2Launchpad.InstallCheck." + uuid.uuid4().hex
+        info["CFBundleIdentifier"] = "local.launchhub.LaunchHub.InstallCheck." + uuid.uuid4().hex
         info["LSUIElement"] = True
         info_path.write_bytes(plistlib.dumps(info))
 
-        executable = app / "Contents/MacOS/Back2Launch"
+        executable = app / "Contents/MacOS/LaunchHub"
         executable.write_text(
             "#!/bin/bash\nset -euo pipefail\n"
             'trap "exit 0" TERM INT\n'
-            '/usr/bin/id -u > "${0%/Contents/MacOS/Back2Launch}/../launch-uid"\n'
+            '/usr/bin/id -u > "${0%/Contents/MacOS/LaunchHub}/../launch-uid"\n'
             "sleep 15 &\nwait $!\n"
         )
         executable.chmod(0o755)

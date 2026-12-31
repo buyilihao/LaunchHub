@@ -25,7 +25,7 @@ import SwiftUI
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("Back2Launch").font(.title.bold())
+            Text("LaunchHub").font(.title.bold())
             if let version = resources.version, !version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text("版本 \(version)").font(.body).foregroundStyle(.secondary)
                     .textSelection(.enabled)

@@ -2,20 +2,20 @@
 set -euo pipefail
 
 if [[ $# -lt 3 || "$3" != /* ]]; then
-    echo "Back2Launch: 缺少有效的安装目标卷。" >&2
+    echo "LaunchHub: 缺少有效的安装目标卷。" >&2
     exit 1
 fi
 
-raw_application="${3%/}/Applications/Back2Launch.app"
-raw_executable="$raw_application/Contents/MacOS/Back2Launch"
+raw_application="${3%/}/Applications/LaunchHub.app"
+raw_executable="$raw_application/Contents/MacOS/LaunchHub"
 apps_dir="${3%/}/Applications"
 if [[ -d "$apps_dir" ]]; then
     apps_dir="$(cd "$apps_dir" && pwd -P)"
 fi
-application="$apps_dir/Back2Launch.app"
-executable="$application/Contents/MacOS/Back2Launch"
+application="$apps_dir/LaunchHub.app"
+executable="$application/Contents/MacOS/LaunchHub"
 if [[ ! -d "$application" ]]; then
-    echo "Back2Launch: 安装后的应用不存在：$application" >&2
+    echo "LaunchHub: 安装后的应用不存在：$application" >&2
     exit 1
 fi
 
@@ -24,7 +24,7 @@ fi
 
 console_uid=$(/usr/bin/stat -f %u /dev/console 2>/dev/null || echo "")
 if [[ ! "$console_uid" =~ ^[0-9]+$ || "$console_uid" -eq 0 ]]; then
-    echo "Back2Launch: 已安装、未启动——当前没有可用于启动应用的已登录桌面用户会话。" >&2
+    echo "LaunchHub: 已安装、未启动——当前没有可用于启动应用的已登录桌面用户会话。" >&2
     exit 1
 fi
 
@@ -63,5 +63,5 @@ for _ in $(seq 1 40); do
     /bin/sleep 0.2
 done
 
-echo "Back2Launch: 已安装、启动失败——未能确认新版程序在当前用户会话中运行：$application" >&2
+echo "LaunchHub: 已安装、启动失败——未能确认新版程序在当前用户会话中运行：$application" >&2
 exit 1
