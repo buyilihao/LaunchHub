@@ -63,6 +63,8 @@ Desktop.ini
 
 # Local media assets
 /media/
+/assets/pay/
+/xiaohongshu/
 
 # Protect portable release configuration and authoritative release history
 !/config/

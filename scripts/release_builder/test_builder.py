@@ -92,11 +92,14 @@ class BuilderChecks(unittest.TestCase):
             work.mkdir()
             for directory in ("Sources", "Resources", "DockPlugin", "Tools", "config", "scripts", ".local", "dist", "release_signing"):
                 (root / directory).mkdir()
+            (root / "assets/pay").mkdir(parents=True)
             for file in (
                 "Package.swift",
                 "scripts/build.sh",
                 "Sources/main.swift",
                 "config/project.json",
+                "assets/pay/WeChat.png",
+                "assets/banner.png",
                 ".local/private.json",
                 "release_signing/key",
                 "dist/old.pkg",
@@ -104,6 +107,8 @@ class BuilderChecks(unittest.TestCase):
                 (root / file).write_text("fixture")
             snapshot, archive_path, digest = source_snapshot(root, work)
             self.assertEqual((snapshot / "Sources/main.swift").read_text(), "fixture")
+            self.assertEqual((snapshot / "assets/pay/WeChat.png").read_text(), "fixture")
+            self.assertFalse((snapshot / "assets/banner.png").exists())
             self.assertTrue(archive_path.is_file())
             self.assertEqual(len(digest), 64)
             for directory in (".local", "dist", "release_signing"):

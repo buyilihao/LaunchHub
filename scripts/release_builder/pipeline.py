@@ -54,6 +54,15 @@ def source_snapshot(root: Path, work: Path) -> tuple[Path, Path, str]:
     shutil.copy2(root / "Package.swift", snapshot / "Package.swift")
     (snapshot / "scripts").mkdir()
     shutil.copy2(root / "scripts/build.sh", snapshot / "scripts/build.sh")
+    # 捐赠收款码素材包含在 .gitignore 中，但发布构建仍需随应用打包，存在时一并冻结进快照。
+    pay_assets = root / "assets" / "pay"
+    if pay_assets.is_dir():
+        shutil.copytree(
+            pay_assets,
+            snapshot / "assets" / "pay",
+            symlinks=False,
+            ignore=shutil.ignore_patterns(".DS_Store", "._*", "__pycache__"),
+        )
 
     archive_path = work / "source_snapshot.tar.gz"
     with tarfile.open(archive_path, "w:gz") as tar:

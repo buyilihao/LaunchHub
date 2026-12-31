@@ -65,6 +65,14 @@ cp .build/release/LaunchHub "$APP/Contents/MacOS/LaunchHub"
 cp "$BUILD_TEMP/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 mkdir -p "$APP/Contents/Resources/Icons"
 cp "$BUILD_TEMP"/RenderedIcons/*.png "$APP/Contents/Resources/Icons/"
+mkdir -p "$APP/Contents/Resources/Donate"
+for code in WeChat.png alipay.jpg; do
+    if [[ -f "assets/pay/$code" ]]; then
+        cp "assets/pay/$code" "$APP/Contents/Resources/Donate/$code"
+    else
+        echo "警告：缺少 assets/pay/$code，关于页将不显示对应捐赠收款码。" >&2
+    fi
+done
 PLUGIN="$APP/Contents/PlugIns/LaunchHubDockTile.docktileplugin"
 mkdir -p "$PLUGIN/Contents/MacOS" "$PLUGIN/Contents/Resources/Icons"
 cp "$BUILD_TEMP"/RenderedIcons/*.png "$PLUGIN/Contents/Resources/Icons/"

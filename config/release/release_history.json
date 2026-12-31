@@ -5,6 +5,70 @@
     "product_id": "launchhub",
     "channel": "direct"
   },
-  "current_release_id": null,
-  "records": []
+  "current_release_id": "89c3b736-b1c0-4ae9-ba29-554b70fc9aa1",
+  "records": [
+    {
+      "schema_version": 2,
+      "release_id": "89c3b736-b1c0-4ae9-ba29-554b70fc9aa1",
+      "task_id": "2450ca43-e532-4073-a2be-b3fec18c2a0b",
+      "product": {
+        "app_id": "local.launchhub.LaunchHub",
+        "product_id": "launchhub",
+        "display_name": "LaunchHub",
+        "artifact_prefix": "LaunchHub",
+        "channel": "direct"
+      },
+      "version": "0.1.0",
+      "build_number": 1,
+      "release_notes": "自用构建：包含最新改动",
+      "published_at": "2026-12-31T13:32:31+00:00",
+      "status": "published",
+      "retracted_reason": null,
+      "artifacts": [
+        {
+          "kind": "full_installer",
+          "format": "pkg",
+          "platform": "macos",
+          "architecture": "arm64",
+          "filename": "LaunchHub-0.1.0-arm64-89c3b736.pkg",
+          "size_bytes": 2937959,
+          "sha256": "b695009f0a1daef8cb6e21efe91a2953c2dacafe08570233bfdcc0d7fa07600a",
+          "manifest_id": "89c3b736-b1c0-4ae9-ba29-554b70fc9aa1"
+        }
+      ],
+      "installation": {
+        "resident_background": true,
+        "package_format": "pkg",
+        "install_location": "/Applications/LaunchHub.app",
+        "installer_flow_version": 2,
+        "package_id": "local.launchhub.LaunchHub.installer",
+        "package_version": "0.1.0",
+        "auto_close": true,
+        "auto_launch": true
+      },
+      "source": {
+        "status": "recorded",
+        "git_commit": "90833d492766914f662ae3937ee8501fd1c67878",
+        "git_dirty": false,
+        "snapshot_id": "51ba6b5f6c70fce0d84ae1468072a266e4b03c7a1555ab2ad70c4f4a0915e59c"
+      },
+      "build_environment": {
+        "builder_version": "2.0.0",
+        "macos_version": "27.2.1",
+        "swift_version": "swift-driver version: 1.168.6 Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+        "architecture": "arm64"
+      },
+      "signing": {
+        "status": "verified",
+        "strategy": "persistent-self-signed",
+        "certificate_sha1": "838EEE5404CF084078A245061D9A6F635A92E73D",
+        "common_name": "LaunchHub Release Signing",
+        "identifier": "local.launchhub.LaunchHub",
+        "cdhash": "cb71e44f209b7fd0dd927db515f8b638f3fa3614",
+        "dock_plugin_cdhash": "0ad5e29a211093aa23795821b80efdf08201f70a",
+        "verification": "passed"
+      },
+      "legacy_migrated": false
+    }
+  ]
 }
