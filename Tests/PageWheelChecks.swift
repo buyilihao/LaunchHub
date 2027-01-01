@@ -31,10 +31,17 @@ import AppKit
             check(input.consume(x: 0, y: Double(-direction), phase: [], momentum: [], precise: false, time: 10 + Double(index) * 0.01) == direction, "连续快速反向不能逐次积压或丢弃")
         }
         input = PageWheelInput()
+        check(input.consume(x: 0, y: -3, phase: [], momentum: [], precise: false, time: 30) == 1, "快速滚动首个刻度立即翻页")
+        check(input.consume(x: 0, y: -2, phase: [], momentum: [], precise: false, time: 30.02) == nil, "同一次快速滚动只翻一页")
+        check(input.consume(x: 0, y: 0, phase: [], momentum: [], precise: false, time: 30.04) == nil, "连续滚动中的零位移不翻页也不打断阻尼")
+        check(input.consume(x: 0, y: -4, phase: [], momentum: [], precise: false, time: 30.06) == nil, "快速滚动持续连发不得连翻多页")
+        check(input.consume(x: 0, y: -1, phase: [], momentum: [], precise: false, time: 30.5) == 1, "停顿后再次滚动翻到下一页")
+        check(input.consume(x: 0, y: 1, phase: [], momentum: [], precise: false, time: 30.53) == -1, "滚动中反向立即回翻")
+        input = PageWheelInput()
         check(input.consume(x: 0, y: -12, phase: [], momentum: [], precise: true, time: 20) == nil, "无phase的精确设备仍累计点单位")
         check(input.consume(x: 0, y: -12, phase: [], momentum: [], precise: true, time: 20.02) == 1, "保留无phase精确设备的累计阈值")
         check(input.consume(x: 0, y: 30, phase: [], momentum: [], precise: true, time: 20.05) == nil, "未有硬件证据前保留无phase精确设备限频")
         check(input.consume(x: 0, y: 30, phase: [], momentum: [], precise: true, time: 20.4) == -1, "无phase精确设备仍可在原间隔后反向")
-        print("PASS: immediate line-unit mouse wheel input, 50ms reversals, single-page large deltas, sustained slow/rapid input, accumulated trackpad gestures and unchanged unphased precise-device policy")
+        print("PASS: immediate line-unit mouse wheel input with one-page-per-scroll damping, 50ms reversals, single-page large deltas, sustained slow/rapid input, accumulated trackpad gestures and unchanged unphased precise-device policy")
     }
 }
