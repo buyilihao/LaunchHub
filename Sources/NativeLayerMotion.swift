@@ -4,6 +4,17 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+/// 类型擦除的内容令牌：仅在调用方提供的渲染依赖确实变化时才替换 NSHostingView 的根视图。
+struct LayerContentToken: Equatable {
+    private let equals: (LayerContentToken) -> Bool
+    private let storage: Any
+    init<T: Equatable>(_ value: T) {
+        storage = value
+        equals = { other in (other.storage as? T).map { $0 == value } ?? false }
+    }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.equals(rhs) }
+}
+
 /// 图层目标视觉状态（左上角基准仿射变换与不透明度）。
 struct LayerMotionState: Equatable {
     var transform: CGAffineTransform = .identity
@@ -86,6 +97,7 @@ struct NativeLayerMotion<Content: View>: View {
     var geometryTarget: LayerGeometryTarget? = nil
     var computedCells: [String: CGRect]? = nil
     var freezeContent: Bool = false
+    var contentToken: LayerContentToken? = nil
     var rasterizeDuringMotion: Bool = false
     var sync: LayerMotionSync? = nil
     let completed: (UInt64) -> Void
@@ -96,6 +108,7 @@ struct NativeLayerMotion<Content: View>: View {
             LayerMotionBridge(size: contentSize ?? proxy.size, state: state, initial: initial,
                               revision: revision, timing: timing, geometryTarget: geometryTarget,
                               computedCells: computedCells, freezeContent: freezeContent,
+                              contentToken: contentToken,
                               rasterizeDuringMotion: rasterizeDuringMotion, sync: sync,
                               completed: completed, content: content)
         }
@@ -111,6 +124,7 @@ private struct LayerMotionBridge<Content: View>: NSViewRepresentable {
     let geometryTarget: LayerGeometryTarget?
     let computedCells: [String: CGRect]?
     let freezeContent: Bool
+    let contentToken: LayerContentToken?
     let rasterizeDuringMotion: Bool
     let sync: LayerMotionSync?
     let completed: (UInt64) -> Void
@@ -123,6 +137,7 @@ private struct LayerMotionBridge<Content: View>: NSViewRepresentable {
         var contentFrozen = false
         var hasContent = false
         var lastSize = CGSize.zero
+        var lastToken: LayerContentToken?
 
         @MainActor func update<Value: Equatable>(_ key: WritableKeyPath<LayerMotionGeometry, Value>, _ value: Value) {
             guard geometry[keyPath: key] != value else { return }
@@ -161,21 +176,21 @@ private struct LayerMotionBridge<Content: View>: NSViewRepresentable {
         collector.target = geometryTarget
         collector.publishComputedCells(computedCells)
         let sizeChanged = collector.lastSize != size
+        let tokenChanged = contentToken == nil || collector.lastToken != contentToken
         let shouldUpdateContent: Bool
         if freezeContent {
-            if !collector.contentFrozen || !collector.hasContent || sizeChanged {
-                shouldUpdateContent = true
-                collector.contentFrozen = true
-            } else {
-                shouldUpdateContent = false
-            }
+            // 冻结态仅在首次布局、尺寸变化，或刚进入冻结且内容依赖发生变化时刷新一次；
+            // 已冻结的隐藏子树不再响应选择/翻页等瞬时变化，避免整树 AttributeGraph 重算。
+            shouldUpdateContent = !collector.hasContent || sizeChanged || (!collector.contentFrozen && tokenChanged)
+            collector.contentFrozen = true
         } else {
             collector.contentFrozen = false
-            shouldUpdateContent = true
+            shouldUpdateContent = contentToken == nil || !collector.hasContent || sizeChanged || tokenChanged
         }
         if shouldUpdateContent {
             collector.hasContent = true
             collector.lastSize = size
+            collector.lastToken = contentToken
             // 仅显式传递公开样式环境值；整体复制 Environment 会把外层宿主与辅助功能上下文带入独立子树。
             let styled = content()
                 .environment(\.colorScheme, context.environment.colorScheme)
@@ -204,7 +219,8 @@ private struct LayerMotionBridge<Content: View>: NSViewRepresentable {
             }
         }
         view.update(size: size, state: state, initial: initial, revision: revision, timing: timing,
-                    rasterizeDuringMotion: rasterizeDuringMotion, sync: sync, completed: completed)
+                    rasterizeDuringMotion: rasterizeDuringMotion,
+                    layoutNeeded: shouldUpdateContent || sizeChanged, sync: sync, completed: completed)
     }
 
     static func dismantleNSView(_ view: LayerMotionView, coordinator: Coordinator) {

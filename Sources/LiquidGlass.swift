@@ -20,13 +20,3 @@ extension View {
         }
     }
 }
-
-/// 文件夹图块的可视区域：与应用图标一致的 80% 居中边界及连续圆角。
-struct FolderGlassShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let side = min(rect.width, rect.height)
-        let box = CGRect(x: rect.midX - side * 0.4, y: rect.midY - side * 0.4,
-                         width: side * 0.8, height: side * 0.8)
-        return Path(roundedRect: box, cornerRadius: side * 0.184, style: .continuous)
-    }
-}

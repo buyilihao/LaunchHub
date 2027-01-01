@@ -9,6 +9,15 @@ private struct PageMotionTarget: Equatable {
     let index: Int
     let active: Bool
 }
+/// 分页条内容缓存令牌：外层渲染令牌与分页挂载区间未变时不重建宿主的 SwiftUI 子树。
+private struct PageMotionContentToken: Equatable {
+    let outer: LayerContentToken
+    let pages: ClosedRange<Int>
+    let metrics: GridColumnMetrics
+    let cellHeight: CGFloat
+    let viewportWidth: CGFloat
+    let contentSize: CGSize
+}
 /// 将页面命中测试与 GridInteractionGate 绑定，防止转场未落稳时误触图块。
 private struct PageHitTestingGate: ViewModifier {
     @ObservedObject var gate: GridInteractionGate
@@ -25,11 +34,14 @@ private struct PageMotion<Content: View>: View {
     let pageCount: Int
     let width: CGFloat
     let contentSize: CGSize
+    let metrics: GridColumnMetrics
+    let cellHeight: CGFloat
     let animate: Bool
     let rasterizeDuringMotion: Bool
     let gate: GridInteractionGate
     let geometryTarget: LayerGeometryTarget?
     let computedCells: [String: CGRect]?
+    let contentToken: LayerContentToken?
     let isCurrent: (GridInteractionIdentity) -> Bool
     @State private var renderedIndex: Int
     @State private var mounted: PageMountState
@@ -37,25 +49,35 @@ private struct PageMotion<Content: View>: View {
     @State private var completion: (() -> Void)?
     @ViewBuilder let content: (ClosedRange<Int>) -> Content
 
-    init(target: PageMotionTarget, pageCount: Int, width: CGFloat, contentSize: CGSize, animate: Bool,
+    init(target: PageMotionTarget, pageCount: Int, width: CGFloat, contentSize: CGSize,
+         metrics: GridColumnMetrics, cellHeight: CGFloat, animate: Bool,
          rasterizeDuringMotion: Bool, gate: GridInteractionGate,
          geometryTarget: LayerGeometryTarget?, computedCells: [String: CGRect]?,
+         contentToken: LayerContentToken? = nil,
          isCurrent: @escaping (GridInteractionIdentity) -> Bool,
          @ViewBuilder content: @escaping (ClosedRange<Int>) -> Content) {
         self.target = target; self.pageCount = pageCount; self.width = width; self.contentSize = contentSize
+        self.metrics = metrics; self.cellHeight = cellHeight
         self.animate = animate; self.rasterizeDuringMotion = rasterizeDuringMotion; self.gate = gate
         self.geometryTarget = geometryTarget
-        self.computedCells = computedCells; self.content = content
+        self.computedCells = computedCells; self.contentToken = contentToken; self.content = content
         self.isCurrent = isCurrent
         _renderedIndex = State(initialValue: target.index)
         _mounted = State(initialValue: PageMountState(index: target.index))
     }
     private var shouldWarmNeighbors: Bool { animate && target.identity.query.isEmpty && pageCount > 1 }
+    private var resolvedContentToken: LayerContentToken? {
+        contentToken.map {
+            LayerContentToken(PageMotionContentToken(outer: $0, pages: mounted.pages, metrics: metrics,
+                cellHeight: cellHeight, viewportWidth: width, contentSize: contentSize))
+        }
+    }
     var body: some View {
         NativeLayerMotion(state: LayerMotionState(transform: CGAffineTransform(translationX: -CGFloat(renderedIndex) * width, y: 0)),
                           contentSize: contentSize,
                           revision: mounted.revision, timing: animate ? timing : nil,
                           geometryTarget: geometryTarget, computedCells: computedCells,
+                          contentToken: resolvedContentToken,
                           rasterizeDuringMotion: rasterizeDuringMotion, completed: { revision in
             guard revision == mounted.revision else { return }
             completion?(); completion = nil
@@ -100,6 +122,7 @@ struct LauncherPageGrid<Page: View>: View {
     let interactionIdentity: GridInteractionIdentity
     let interactionGate: GridInteractionGate
     let hitGeometry: LauncherHitGeometry?
+    let contentToken: LayerContentToken?
     let isCurrent: (GridInteractionIdentity) -> Bool
     @ViewBuilder let pageContent: (GridColumnMetrics, Double, [String], String?, AnyHashable, Bool) -> Page
 
@@ -127,9 +150,10 @@ struct LauncherPageGrid<Page: View>: View {
             PageMotion(target: PageMotionTarget(identity: snapshot.identity, index: selected, active: isActive),
                        pageCount: contents.count, width: viewport.size.width,
                        contentSize: CGSize(width: viewport.size.width * CGFloat(contents.count), height: viewport.size.height),
+                       metrics: metrics, cellHeight: cellHeight,
                        animate: !reduceMotion && presented, rasterizeDuringMotion: rasterizeDuringMotion, gate: interactionGate,
                        geometryTarget: hitGeometry.map { LayerGeometryTarget(store: $0, isFolder: snapshot.folder != nil, isPage: true) },
-                       computedCells: computedCells, isCurrent: isCurrent) { mountedPages in
+                       computedCells: computedCells, contentToken: contentToken, isCurrent: isCurrent) { mountedPages in
             HStack(alignment: .top, spacing: 0) {
                 ForEach(contents.indices, id: \.self) { index in
                     Group {

@@ -8,8 +8,24 @@ import SwiftUI
 /// 先一次性将原生几何设至终态，再动画化 presentation layer，使落定后的悬停、右键菜单与辅助功能边界同步到位。
 final class LayerMotionView: NSView {
     private final class MovingView: NSView { override var isFlipped: Bool { true } }
+    /// 隐藏图层及其内部嵌套宿主的 SwiftUI 子树在直接查询辅助功能子节点时也会被跳过，避免已冻结的隐藏网格继续暴露图标。
+    final class MotionHostingView: NSHostingView<AnyView> {
+        private var hasHiddenMotionAncestor: Bool {
+            var view = superview
+            while let current = view {
+                if let motion = current as? LayerMotionView, motion.hiddenForAccessibility { return true }
+                view = current.superview
+            }
+            return false
+        }
+        override func accessibilityChildren() -> [Any]? {
+            guard !hasHiddenMotionAncestor else { return nil }
+            return super.accessibilityChildren()
+        }
+    }
     let moving: NSView = MovingView()
-    let host = NSHostingView(rootView: AnyView(EmptyView()))
+    let host = MotionHostingView(rootView: AnyView(EmptyView()))
+    private var hiddenForAccessibility: Bool { target?.opacity == 0 }
     private var revision: UInt64?
     private var target: LayerMotionState?
     private var timing: LayerMotionTiming?
@@ -68,14 +84,16 @@ final class LayerMotionView: NSView {
 
     func update(size: CGSize, state: LayerMotionState, initial: LayerMotionState?, revision: UInt64,
                 timing: LayerMotionTiming?, rasterizeDuringMotion: Bool = false,
-                sync: LayerMotionSync? = nil, completed: @escaping (UInt64) -> Void) {
+                layoutNeeded: Bool = true, sync: LayerMotionSync? = nil,
+                completed: @escaping (UInt64) -> Void) {
         guard window != nil else {
             // 插入阶段的更新先于 AppKit 挂载到窗口到达；延迟至附着窗口后再执行，以获取真实屏幕参数。
             pendingSync = sync
             pendingSyncRevision = revision
             pending = { [weak self] in
                 self?.update(size: size, state: state, initial: initial, revision: revision, timing: timing,
-                             rasterizeDuringMotion: rasterizeDuringMotion, sync: sync, completed: completed)
+                             rasterizeDuringMotion: rasterizeDuringMotion, layoutNeeded: layoutNeeded,
+                             sync: sync, completed: completed)
             }
             return
         }
@@ -88,15 +106,20 @@ final class LayerMotionView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         host.frame = CGRect(origin: .zero, size: size)
+        let previous = layer.presentation() ?? layer
+        // 复用且已隐藏落定的图层（例如收起后保留的文件夹层）必须重置到本次转场的初始收起位，
+        // 否则再次展开会从上一个文件夹的图标位置开始动画。
+        let resetHidden = !first && initial != nil && target?.opacity == 0 && previous.opacity == 0
         if first { apply(initial ?? state, size: size) }
+        else if resetHidden, let initial { apply(initial, size: size) }
         // 在取消旧动画前从 presentation layer 采样当前可见视觉状态，使被打断的转场无缝衔接。
-        let visible = layer.presentation() ?? layer
+        let visible = resetHidden ? layer : (layer.presentation() ?? layer)
         let oldPosition = visible.position
         let oldTransform = visible.transform
         let oldOpacity = visible.opacity
         cancel()
         self.revision = revision; target = state; contentSize = size; self.timing = timing
-        host.layoutSubtreeIfNeeded()
+        if layoutNeeded || first || resized { host.layoutSubtreeIfNeeded() }
         CATransaction.commit()
 
         let token = generation

@@ -6,18 +6,19 @@ import SwiftUI
 /// 顶部胶囊搜索框与主菜单按钮；非活跃转场快照会隐藏无障碍曝光。
 struct LauncherSearchBar: View {
     @ObservedObject var store: Store
-    var searchFocused: FocusState<Bool>.Binding
+    let searchFocus: SearchFieldFocusController
     let isActive: Bool
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.85))
-            TextField("搜索应用", text: $store.query)
-                .textFieldStyle(.plain)
-                .focused(searchFocused)
-                .onSubmit { store.activateKeyboardTarget() }
+            LauncherSearchField(text: $store.query, focus: searchFocus, onSubmit: { store.activateKeyboardTarget() })
+                .frame(maxWidth: .infinity, alignment: .leading)
             if !store.query.isEmpty {
-                Button { store.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                Button {
+                    store.query = ""
+                    searchFocus.request(true)
+                } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
             }
             Menu { LauncherMainMenu(store: store) } label: {

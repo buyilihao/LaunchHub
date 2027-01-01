@@ -25,6 +25,41 @@ struct GridPresentation: Equatable {
     var folder: String? { identity.query.isEmpty ? identity.folder : nil }
 }
 
+/// 根网格与文件夹面板内容依赖的完整渲染令牌：值不变时宿主跳过整棵 SwiftUI 子树的 AttributeGraph 重建。
+struct GridContentToken: Equatable {
+    struct Flight: Equatable {
+        let id: UUID?
+        let folder: String?
+        let moving: Set<String>
+        let preview: ObjectIdentifier?
+    }
+    let snapshot: GridPresentation
+    let motionVisible: Bool
+    let presented: Bool
+    let uninstallMode: Bool
+    let showingInformation: Bool
+    let renamingApp: String?
+    let renamingFolder: String?
+    let folderRenameAllowed: Bool
+    let reduceMotion: Bool
+    let layout: Layout
+    let appsRevision: UInt64
+    let selection: Set<String>
+    let dragging: [String]
+    let dropIntent: DropIntent?
+    let dropFlight: Flight
+    let reorderFlight: Flight
+    let reorderOffsets: [String: CGSize]
+    let running: [ObjectIdentifier?]
+    let panelBlur: ObjectIdentifier?
+}
+
+/// 转场修订号与完成回调存放在非发布引用中：收起完成时无需触发 SwiftUI 重算，展开完成时按需手动刷新以冻结根层。
+final class FolderTransitionState: ObservableObject {
+    var revision: UInt64?
+    var completion: (() -> Void)?
+}
+
 /// 打开文件夹时保持根网格层挂载，并在展开与收起（含中途打断）两个方向上保留源文件夹图标矩形。
 struct FolderMotion<Content: View>: View {
     let target: GridPresentation
@@ -36,29 +71,31 @@ struct FolderMotion<Content: View>: View {
     let rasterizeDuringMotion: Bool
     let gate: GridInteractionGate
     let hitGeometry: LauncherHitGeometry?
+    let contentToken: ((GridPresentation, Bool) -> GridContentToken)?
     let collapsedTransform: (GridPresentation, CGRect?, CGSize) -> CGAffineTransform
     @State private var root: GridPresentation?
     @State private var folder: GridPresentation?
     @State private var expanded: Bool
     @State private var origin: CGRect?
-    @State private var transitionRevision: UInt64?
+    @StateObject private var transition = FolderTransitionState()
     @State private var presentationRevision: UInt64?
     @State private var presentationMotionRevision: UInt64?
     @State private var presentationTiming: LayerMotionTiming?
     @State private var presentationExpanded: Bool
     @State private var motionRevision: UInt64 = 0
-    @State private var completion: (() -> Void)?
     @State private var sync = LayerMotionSync()
     @ViewBuilder let content: (GridPresentation, CGRect?, Bool) -> Content
     init(target: GridPresentation, sourceFrame: @escaping (String) -> TileHitArea?, animate: Bool,
          presented: Bool = true, reduceMotion: Bool = false, managePresentation: Bool = false,
          rasterizeDuringMotion: Bool = true, gate: GridInteractionGate, hitGeometry: LauncherHitGeometry? = nil,
+         contentToken: ((GridPresentation, Bool) -> GridContentToken)? = nil,
          collapsedTransform: @escaping (GridPresentation, CGRect?, CGSize) -> CGAffineTransform,
          @ViewBuilder content: @escaping (GridPresentation, CGRect?, Bool) -> Content) {
         self.target = target; self.sourceFrame = sourceFrame; self.animate = animate
         self.presented = presented; self.reduceMotion = reduceMotion; self.managePresentation = managePresentation
         self.rasterizeDuringMotion = rasterizeDuringMotion; self.gate = gate
-        self.hitGeometry = hitGeometry; self.collapsedTransform = collapsedTransform; self.content = content
+        self.hitGeometry = hitGeometry; self.contentToken = contentToken
+        self.collapsedTransform = collapsedTransform; self.content = content
         _root = State(initialValue: target.folder == nil ? target : nil)
         _folder = State(initialValue: target.folder == nil ? nil : target)
         _expanded = State(initialValue: target.folder != nil)
@@ -68,12 +105,14 @@ struct FolderMotion<Content: View>: View {
          presented: Bool = true, reduceMotion: Bool = false, managePresentation: Bool = false,
          rasterizeDuringMotion: Bool = true, gate: GridInteractionGate,
          hitGeometry: LauncherHitGeometry? = nil,
+         contentToken: ((GridPresentation, Bool) -> GridContentToken)? = nil,
          collapsedTransform: @escaping (GridPresentation, CGRect?, CGSize) -> CGAffineTransform,
          @ViewBuilder content: @escaping (GridPresentation, CGRect?, Bool) -> Content) {
         self.init(target: target, sourceFrame: { sourceFrames[$0] }, animate: animate,
                   presented: presented, reduceMotion: reduceMotion, managePresentation: managePresentation,
                   rasterizeDuringMotion: rasterizeDuringMotion, gate: gate,
-                  hitGeometry: hitGeometry, collapsedTransform: collapsedTransform, content: content)
+                  hitGeometry: hitGeometry, contentToken: contentToken,
+                  collapsedTransform: collapsedTransform, content: content)
     }
     /// 计算绕视图中心缩放的仿射变换（用于 anchorPoint 为左上角的图层）。
     private func centeredScale(_ scale: CGFloat, in size: CGSize) -> CGAffineTransform {
@@ -83,7 +122,7 @@ struct FolderMotion<Content: View>: View {
     }
     var body: some View {
         GeometryReader { geometry in
-            let folderTiming: LayerMotionTiming? = animate && transitionRevision != nil ? (expanded ? .folderOpen : .folderClose) : nil
+            let folderTiming: LayerMotionTiming? = animate && transition.revision != nil ? (expanded ? .folderOpen : .folderClose) : nil
             let activeTiming: LayerMotionTiming? = folderTiming ?? (reduceMotion ? nil : presentationTiming)
             let presentationScale: CGFloat = managePresentation && !reduceMotion && !presentationExpanded ? 1.045 : 1
             let openingFromCollapsed = managePresentation && !reduceMotion && presentationMotionRevision != nil && presentationExpanded
@@ -93,29 +132,34 @@ struct FolderMotion<Content: View>: View {
                     let transform = centeredScale(scale, in: geometry.size)
                     let rootInitial: LayerMotionState? = (openingFromCollapsed && !expanded)
                         ? LayerMotionState(transform: centeredScale(1.045, in: geometry.size), opacity: 1) : nil
+                    let rootMotionVisible = !expanded || transition.revision != nil
+                    let rootToken = contentToken.map { LayerContentToken($0(root, rootMotionVisible)) }
                     NativeLayerMotion(state: LayerMotionState(transform: transform, opacity: expanded ? 0 : 1),
                                       initial: rootInitial,
                                       revision: motionRevision, timing: activeTiming,
                                       geometryTarget: hitGeometry.map { LayerGeometryTarget(store: $0, isFolder: false, isPage: false) },
-                                      freezeContent: expanded && transitionRevision == nil,
+                                      freezeContent: expanded && transition.revision == nil,
+                                      contentToken: rootToken,
                                       rasterizeDuringMotion: rasterizeDuringMotion,
                                       sync: sync,
                                       completed: { finish($0, isFolder: false) }) {
-                        content(root, nil, !expanded || transitionRevision != nil)
+                        content(root, nil, rootMotionVisible)
                     }.zIndex(0)
                 }
                 if let folder {
                     let collapsed = LayerMotionState(transform: animate ? collapsedTransform(folder, origin, geometry.size) : .identity, opacity: 0)
                     let expandedState = LayerMotionState(transform: centeredScale(presentationScale, in: geometry.size), opacity: 1)
-                    let folderInitial: LayerMotionState? = transitionRevision != nil
+                    let folderInitial: LayerMotionState? = transition.revision != nil
                         ? collapsed
                         : ((openingFromCollapsed && expanded)
                             ? LayerMotionState(transform: centeredScale(1.045, in: geometry.size), opacity: 1) : nil)
+                    let folderToken = contentToken.map { LayerContentToken($0(folder, true)) }
                     NativeLayerMotion(state: expanded ? expandedState : collapsed,
                                       initial: folderInitial,
                                       revision: motionRevision, timing: activeTiming,
                                       geometryTarget: hitGeometry.map { LayerGeometryTarget(store: $0, isFolder: true, isPage: false) },
-                                      freezeContent: !expanded && transitionRevision != nil,
+                                      freezeContent: !expanded,
+                                      contentToken: folderToken,
                                       rasterizeDuringMotion: rasterizeDuringMotion,
                                       sync: sync,
                                       completed: { finish($0, isFolder: true) }) {
@@ -144,7 +188,7 @@ struct FolderMotion<Content: View>: View {
                 folder = next
             }
             let revision = gate.beginContainer()
-            transitionRevision = revision
+            transition.revision = revision
             motionRevision &+= 1
             if presentationRevision != nil { presentationMotionRevision = motionRevision }
             // 同时存在根层与新文件夹展开时，使用 LayerMotionSync 让两层在布局完成后同帧启动动画。
@@ -155,19 +199,22 @@ struct FolderMotion<Content: View>: View {
             }
             // 关闭文件夹返回根网格时同步重新锁住目标页门控，待转场结束后一并放行。
             let returningPage = next.folder == nil ? gate.beginPage(next.identity) : nil
-            completion = {
+            transition.completion = {
                 if let returningPage { gate.completePage(returningPage, identity: next.identity) }
                 gate.completeContainer(revision)
             }
             expanded = next.folder != nil
         }
     }
-    /// 按 revision 与主导图层（根层或文件夹层）匹配完成回调，回收退场文件夹并更新交互门控。
+    /// 按 revision 与主导图层（根层或文件夹层）匹配完成回调；退场文件夹保留为冻结隐藏层以供下次复用并更新交互门控。
     private func finish(_ revision: UInt64, isFolder: Bool) {
-        if isFolder && revision == motionRevision && transitionRevision != nil {
-            transitionRevision = nil
-            if !expanded { folder = nil }
-            completion?(); completion = nil
+        if isFolder && revision == motionRevision && transition.revision != nil {
+            let wasExpanded = expanded
+            transition.revision = nil
+            let completion = transition.completion
+            transition.completion = nil
+            completion?()
+            if wasExpanded { transition.objectWillChange.send() }
         }
         if managePresentation, revision == presentationMotionRevision, let pRev = presentationRevision,
            (expanded ? isFolder : !isFolder) {

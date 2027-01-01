@@ -213,6 +213,9 @@ import SwiftUI
         try check(WallpaperBlurRenderer.blurRadius(forDimming: 0) == 0 && WallpaperBlurRenderer.blurRadius(forDimming: 0.25) == 14
                   && WallpaperBlurRenderer.blurRadius(forDimming: 0.5) == 28 && WallpaperBlurRenderer.blurRadius(forDimming: 0.9) == 28,
                   "背景深度应线性驱动模糊强度并钳制越界值")
+        try check(WallpaperBlurRenderer.folderBlurRadius(forBase: 16) == 28 && WallpaperBlurRenderer.folderBlurRadius(forBase: 0) == 12
+                  && WallpaperBlurRenderer.folderBlurRadius(forBase: 28) == 40,
+                  "文件夹面板内模糊必须严格略强于常规背景")
         let wallCG = makeSolidCGImage(width: 2048, height: 1152, r: 40, g: 120, b: 200, a: 255)
         guard let blurredWall = WallpaperBlurRenderer.render(cgImage: wallCG, targetSize: CGSize(width: 1920, height: 1080)),
               let blurredCG = blurredWall.cgImage(forProposedRect: nil, context: nil, hints: nil) else {

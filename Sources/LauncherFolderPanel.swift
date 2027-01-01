@@ -3,14 +3,36 @@
 
 import SwiftUI
 
-/// 根据视口尺寸、项目数量及行列配置计算文件夹面板的稳态矩形边界。
+/// 文件夹面板的自适应布局：按每页最多项目数收紧列数与宽度，使少量图标时面板比例协调且内容居中。
+struct FolderPanelLayout: Equatable {
+    let bounds: CGRect
+    let columns: Int
+    let rowHeight: Double
+}
+
 enum FolderPanelGeometry {
-    static func bounds(size: CGSize, count: Int, columns: Int, rows: Int) -> CGRect {
-        let rowHeight = max(70, (size.height - 260) / Double(rows))
-        let rowCount = max(1, Int(ceil(Double(count) / Double(columns))))
-        let height = min(max(70, size.height - 260), Double(rowCount) * rowHeight + 12)
-        return CGRect(x: size.width * 0.0625, y: size.height / 2 - 8 - height / 2,
-                      width: size.width * 0.875, height: height)
+    static func layout(size: CGSize, pageCounts: [Int], columns: Int, rows: Int, iconSize: Double) -> FolderPanelLayout {
+        let safeColumns = max(1, columns)
+        let safeRows = max(1, rows)
+        let maxItems = max(1, pageCounts.max() ?? 0)
+        let effectiveColumns = min(safeColumns, maxItems)
+        let rowHeight = max(70, (Double(size.height) - 260) / Double(safeRows))
+        let rowCount = max(1, (maxItems + effectiveColumns - 1) / effectiveColumns)
+        let maxHeight = max(70, Double(size.height) - 260)
+        let height = min(maxHeight, Double(rowCount) * rowHeight + 12)
+
+        let heightFitted = min(max(0, iconSize),
+                               max(Double(GridColumnMetrics.minimumTileSize),
+                                   rowHeight - Double(GridColumnMetrics.labelReserve)))
+        let cellWidth = CGFloat(heightFitted * Double(GridColumnMetrics.maxCellWidthRatio))
+        let spacing = GridColumnMetrics.fixedSpacing
+        let gridWidth = CGFloat(effectiveColumns) * cellWidth + CGFloat(effectiveColumns - 1) * spacing
+        // 两侧各留半个单元格作为呼吸空间，使网格与面板水平居中且少量图标时不会出现大片空白。
+        let maxWidth = max(0, Double(size.width) * 0.875)
+        let width = min(CGFloat(maxWidth), gridWidth + cellWidth)
+        let bounds = CGRect(x: (size.width - width) / 2, y: size.height / 2 - 8 - CGFloat(height) / 2,
+                            width: width, height: CGFloat(height))
+        return FolderPanelLayout(bounds: bounds, columns: effectiveColumns, rowHeight: rowHeight)
     }
 }
 
@@ -18,8 +40,9 @@ enum FolderPanelGeometry {
 struct LauncherFolderPanel<Grid: View, Controls: View>: View {
     let size: CGSize
     let snapshot: GridPresentation
-    let columns: Int
-    let rows: Int
+    let layout: FolderPanelLayout
+    let panelBlurImage: NSImage?
+    let dimming: Double
     let renaming: Bool
     let showControls: Bool
     let onStartRename: () -> Void
@@ -28,9 +51,9 @@ struct LauncherFolderPanel<Grid: View, Controls: View>: View {
     @ViewBuilder let controls: () -> Controls
 
     var body: some View {
-        let rowHeight = max(70, (size.height - 260) / Double(rows))
-        let panelHeight = FolderPanelGeometry.bounds(size: size, count: snapshot.currentItems.count,
-                                                    columns: columns, rows: rows).height
+        let bounds = layout.bounds
+        let rowHeight = layout.rowHeight
+        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
         return VStack(spacing: 22) {
             // 将标题保留在容器自身的布局与命中测试边界之内。
             Group {
@@ -45,16 +68,32 @@ struct LauncherFolderPanel<Grid: View, Controls: View>: View {
             }.frame(height: 34).launcherControl()
             gridContent(rowHeight)
             .padding(.vertical, 6)
-            .frame(width: size.width * 0.875, height: panelHeight)
+            .frame(width: bounds.width, height: bounds.height)
             .background(GeometryReader { proxy in
                 Color.clear.preference(key: FolderPanelBounds.self, value: proxy.frame(in: .named("launcher")))
             })
-            .contentShape(RoundedRectangle(cornerRadius: 38))
+            .contentShape(shape)
             .onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
             .background {
-                RoundedRectangle(cornerRadius: 38).fill(.white.opacity(0.16))
-                    .overlay(RoundedRectangle(cornerRadius: 38).stroke(.white.opacity(0.18)))
-                    .contentShape(RoundedRectangle(cornerRadius: 38)).onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
+                // 面板内部叠加比背景稍强的预虚化壁纸，再覆盖轻薄磨砂填充与柔和描边。
+                shape
+                    .fill(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.10)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(
+                        shape.fill(LinearGradient(colors: [.white.opacity(0.10), .clear],
+                                                  startPoint: .top, endPoint: .center))
+                    )
+                    .overlay(
+                        shape.strokeBorder(LinearGradient(stops: [
+                            .init(color: .white.opacity(0.42), location: 0),
+                            .init(color: .white.opacity(0.12), location: 0.10),
+                            .init(color: .white.opacity(0.12), location: 0.55),
+                            .init(color: .white.opacity(0.24), location: 1)
+                        ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    )
+                    .background { panelBackdrop(shape: shape, bounds: bounds) }
+                    .shadow(color: .black.opacity(0.24), radius: 30, x: 0, y: 16)
+                    .contentShape(shape).onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) }
             }
             .overlay(alignment: .bottom) {
                 if showControls { controls().offset(y: 50) }
@@ -64,5 +103,21 @@ struct LauncherFolderPanel<Grid: View, Controls: View>: View {
         .position(x: size.width / 2, y: size.height / 2 - 8 - 28)
         // 此全视口坐标空间随面板一起变换；子视图据此测量最终布局坐标，不受外层动画变换影响。
         .coordinateSpace(name: "launcher")
+    }
+
+    /// 与全窗口坐标对齐的加强模糊壁纸，仅显示在面板圆角轮廓内；展开/收起时随面板图层一起变换。
+    @ViewBuilder private func panelBackdrop(shape: RoundedRectangle, bounds: CGRect) -> some View {
+        if let panelBlurImage {
+            Color.clear
+                .overlay(alignment: .topLeading) {
+                    Image(nsImage: panelBlurImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: size.width, height: size.height)
+                        .offset(x: -bounds.minX, y: -bounds.minY)
+                }
+                .overlay(Color.black.opacity(dimming))
+                .clipShape(shape)
+        }
     }
 }

@@ -2,6 +2,14 @@
 // 通过后台预解码为平铺 BGRA8 位图，避免翻页动画期间触发主线程 IconServices XPC 或大图解码卡顿。
 import AppKit
 
+private final class ShadowedIconCache: @unchecked Sendable {
+    let storage: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 400
+        return cache
+    }()
+}
+
 @MainActor enum AppArtwork {
     /// 预解码应用图标的目标像素边长（覆盖最大 140pt @2x 尺寸）。
     nonisolated static let decodedIconPixels = 280
@@ -10,21 +18,22 @@ import AppKit
     nonisolated static let shadowedPadPixels = 32
     nonisolated static let shadowedCanvasPixels = shadowedIconPixels + shadowedPadPixels * 2
     nonisolated static let shadowedCanvasRatio: CGFloat = CGFloat(shadowedCanvasPixels) / CGFloat(shadowedIconPixels)
-    private static let shadowedCache: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 400
-        return cache
-    }()
+    nonisolated private static let shadowedCache = ShadowedIconCache()
 
     /// 将图标柔和投影一次性预烘焙为平铺 BGRA8 位图，避免滑动/淡入淡出翻页时逐帧执行透明通道阴影模糊。
     /// 缓存键基于对象标识、修订号与修改时间，不额外强引用原始 `app.icon`。
     static func shadowedIcon(for app: Application) -> NSImage? {
-        let modified = app.iconModified?.timeIntervalSinceReferenceDate ?? -1
-        let key = "\(ObjectIdentifier(app.icon))-\(app.iconRevision)-\(modified)" as NSString
-        if let cached = shadowedCache.object(forKey: key) { return cached }
+        shadowedIcon(icon: app.icon, revision: app.iconRevision, modified: app.iconModified)
+    }
+
+    /// 可在后台线程调用：按缓存键直接复用已烘焙阴影，避免首次展开文件夹时在主线程集中烘焙全部图标。
+    nonisolated static func shadowedIcon(icon: NSImage, revision: UInt64, modified: Date?) -> NSImage? {
+        let modifiedValue = modified?.timeIntervalSinceReferenceDate ?? -1
+        let key = "\(ObjectIdentifier(icon))-\(revision)-\(modifiedValue)" as NSString
+        if let cached = shadowedCache.storage.object(forKey: key) { return cached }
         var proposed = NSRect(x: 0, y: 0, width: CGFloat(shadowedIconPixels) / 2, height: CGFloat(shadowedIconPixels) / 2)
         let hints: [NSImageRep.HintKey: Any] = [.ctm: AffineTransform(scale: 2)]
-        guard let cgImage = app.icon.cgImage(forProposedRect: &proposed, context: nil, hints: hints) else {
+        guard let cgImage = icon.cgImage(forProposedRect: &proposed, context: nil, hints: hints) else {
             return nil
         }
         let colorSpace: CGColorSpace = {
@@ -49,8 +58,24 @@ import AppKit
         }
         guard let rendered = ctx.makeImage() else { return nil }
         let result = NSImage(cgImage: rendered, size: NSSize(width: CGFloat(canvas) / 2, height: CGFloat(canvas) / 2))
-        shadowedCache.setObject(result, forKey: key)
+        shadowedCache.storage.setObject(result, forKey: key)
         return result
+    }
+
+    /// 在后台并发预热一批图标的烘焙阴影；缓存已命中的条目直接跳过，结果不绑定原始图标引用。
+    nonisolated static func prewarmShadowedIcons(_ targets: [(icon: NSImage, revision: UInt64, modified: Date?)]) {
+        guard !targets.isEmpty else { return }
+        if targets.count <= 2 {
+            for target in targets {
+                _ = shadowedIcon(icon: target.icon, revision: target.revision, modified: target.modified)
+            }
+        } else {
+            let items = targets
+            DispatchQueue.concurrentPerform(iterations: items.count) { index in
+                let target = items[index]
+                _ = shadowedIcon(icon: target.icon, revision: target.revision, modified: target.modified)
+            }
+        }
     }
 
     /// 在非主线程获取并光栅化应用图标为预乘 BGRA8 位图，防止首次显示时同步 IconServices XPC 或 1024px ICNS 解码阻塞动画。
@@ -101,7 +126,7 @@ import AppKit
                               y: frame.minY + frame.height * CGFloat(172 + (slot / 3) * 224) / 1000,
                               width: frame.width * 0.208, height: frame.height * 0.208)
     }
-    /// 合成 2x 分辨率的液态玻璃圆角文件夹图标，最多绘制前 9 个应用缩略图。
+    /// 合成 2x 分辨率的轻磨砂圆角文件夹图标，最多绘制前 9 个应用缩略图。
     static func folder(icons: [NSImage?]) -> NSImage {
         let scale: CGFloat = 2
         let pixels = Int(100 * scale)
@@ -123,25 +148,28 @@ import AppKit
         ctx.saveGState()
         ctx.addPath(background)
         ctx.clip()
-        if let fill = CGGradient(colorsSpace: colorSpace, colors: [tint(0.30), tint(0.11)] as CFArray, locations: [0, 1]) {
+        if let fill = CGGradient(colorsSpace: colorSpace, colors: [tint(0.26), tint(0.09)] as CFArray, locations: [0, 1]) {
             ctx.drawLinearGradient(fill, start: CGPoint(x: box.midX, y: box.maxY),
                                    end: CGPoint(x: box.midX, y: box.minY), options: [])
         }
         let highlight = CGPoint(x: box.minX + box.width * 0.28, y: box.minY + box.height * 0.82)
-        if let glow = CGGradient(colorsSpace: colorSpace, colors: [tint(0.34), tint(0)] as CFArray, locations: [0, 1]) {
+        if let glow = CGGradient(colorsSpace: colorSpace, colors: [tint(0.20), tint(0)] as CFArray, locations: [0, 1]) {
             ctx.drawRadialGradient(glow, startCenter: highlight, startRadius: 0,
-                                   endCenter: highlight, endRadius: box.width * 0.62, options: [])
+                                   endCenter: highlight, endRadius: box.width * 0.58, options: [])
         }
         ctx.addPath(background)
-        ctx.setLineWidth(1.4)
+        ctx.setLineWidth(1.2)
         ctx.replacePathWithStrokedPath()
         ctx.clip()
-        if let rim = CGGradient(colorsSpace: colorSpace, colors: [tint(0.72), tint(0.16)] as CFArray, locations: [0, 1]) {
+        if let rim = CGGradient(colorsSpace: colorSpace, colors: [tint(0.48), tint(0.14)] as CFArray, locations: [0, 1]) {
             ctx.drawLinearGradient(rim, start: CGPoint(x: box.minX, y: box.maxY),
                                    end: CGPoint(x: box.maxX, y: box.minY), options: [])
         }
         ctx.restoreGState()
         let hints: [NSImageRep.HintKey: Any] = [.ctm: AffineTransform(scale: scale)]
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -0.6), blur: 1.4,
+                      color: CGColor(colorSpace: colorSpace, components: [0, 0, 0, 0.24]) ?? CGColor(gray: 0, alpha: 0.24))
         for (index, icon) in icons.prefix(9).enumerated() {
             guard let icon else { continue }
             var proposed = NSRect(x: 0, y: 0, width: 26, height: 26)
@@ -149,6 +177,7 @@ import AppKit
             let x = 10 + CGFloat(9 + (index % 3) * 28) * 0.8, y = 10 + CGFloat(65 - (index / 3) * 28) * 0.8
             ctx.draw(cgImage, in: CGRect(x: x, y: y, width: 20.8, height: 20.8))
         }
+        ctx.restoreGState()
         guard let rendered = ctx.makeImage() else { return NSImage(size: NSSize(width: 100, height: 100)) }
         return NSImage(cgImage: rendered, size: NSSize(width: 100, height: 100))
     }

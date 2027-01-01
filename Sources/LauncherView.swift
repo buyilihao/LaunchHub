@@ -7,7 +7,7 @@ import AppKit
 /// 启动台顶层 SwiftUI 容器，统一协调展示快照、焦点状态、分页/滚动网格与拖拽落位动画。
 struct LauncherView: View {
     @ObservedObject var store: Store
-    @FocusState var searchFocused: Bool
+    @State private var searchFocus = SearchFieldFocusController()
     @State var dropFlight: FolderDropFlight?
     @State var reorderFlight: ReorderDropFlight?
     // 仅已提交的落位才会移动网格；悬停阶段保持目标静止并显示插入标记，避免靠近文件夹时将其推开。
@@ -17,6 +17,7 @@ struct LauncherView: View {
     @State var hitGeometry = LauncherHitGeometry()
     @State var interactionGate = GridInteractionGate()
     @StateObject private var runningApplications = RunningApplications(presented: false)
+    @StateObject private var wallpaper = BlurredWallpaperController()
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     init(store: Store) {
@@ -36,19 +37,26 @@ struct LauncherView: View {
         return GeometryReader { geometry in
             ZStack {
                 LauncherBackgroundView(screen: store.presentationScreen,
-                                       presented: store.presented, dimming: store.dimming, store: store)
+                                       presented: store.presented, dimming: store.dimming,
+                                       store: store, wallpaper: wallpaper)
                 FolderMotion(target: currentPresentation, sourceFrame: { hitGeometry.rootTiles[$0] },
                              animate: !reduceMotion && store.presented, presented: store.presented,
                              reduceMotion: reduceMotion, managePresentation: true,
                              rasterizeDuringMotion: !store.uninstallMode,
                              gate: interactionGate,
-                             hitGeometry: hitGeometry, collapsedTransform: folderCollapsedTransform) { snapshot, _, motionVisible in
+                             hitGeometry: hitGeometry,
+                             contentToken: contentToken(for:motionVisible:),
+                             collapsedTransform: folderCollapsedTransform) { snapshot, _, motionVisible in
+                    let effectiveMotion = store.uninstallMode && !reduceMotion ? motionVisible : true
+                    let gridToken = LayerContentToken(contentToken(for: snapshot, motionVisible: effectiveMotion))
                     Group {
                         if let id = snapshot.folder {
-                            folderPanel(id, size: geometry.size, snapshot: snapshot, motionVisible: motionVisible)
+                            folderPanel(id, size: geometry.size, snapshot: snapshot,
+                                        motionVisible: effectiveMotion, contentToken: gridToken)
                                 .zIndex(1)
                         } else {
-                            rootContent(size: geometry.size, snapshot: snapshot, motionVisible: motionVisible)
+                            rootContent(size: geometry.size, snapshot: snapshot,
+                                        motionVisible: effectiveMotion, contentToken: gridToken)
                         }
                     }
                     .allowsHitTesting(snapshot.identity == interactionIdentity)
@@ -61,7 +69,7 @@ struct LauncherView: View {
             }
             .foregroundStyle(.white).preferredColorScheme(.dark)
             .contextMenu { LauncherMainMenu(store: store) }
-            .onAppear { searchFocused = store.openFolder == nil }
+            .onAppear { searchFocus.request(store.openFolder == nil) }
             .onReceive(store.$presented.removeDuplicates()) { runningApplications.setPresented($0) }
             .onChange(of: store.presented, initial: true) { _, visible in
                 if !visible { finishDropPresentation() }
@@ -81,13 +89,16 @@ struct LauncherView: View {
                     interactionGate.completePage(revision, identity: identity)
                 }
             }
-            .onChange(of: store.openFolder) { _, folder in if folder != nil { searchFocused = false } }
+            .onChange(of: store.openFolder) { _, folder in if folder != nil { searchFocus.request(false) } }
             .onReceive(interactionGate.$containerReady.removeDuplicates()) { ready in
                 if ready && store.presented && store.openFolder == nil && !store.settings && !store.isRenaming {
-                    searchFocused = true
+                    searchFocus.request(true)
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .launcherShown)) { _ in searchFocused = store.openFolder == nil; store.cancelDrag() }
+            .onReceive(NotificationCenter.default.publisher(for: .launcherShown)) { _ in
+                searchFocus.request(store.openFolder == nil)
+                store.cancelDrag()
+            }
             .onExitCommand { store.handleEscape() }
             .sheet(item: $store.uninstallRequest) { request in UninstallView(store: store, path: request.id) }
             // 必须等 AppKit 完成设置 sheet 的卸载后，再修改父窗口的 style mask 或应用激活策略。
@@ -99,9 +110,31 @@ struct LauncherView: View {
         }
     }
 
-    private func rootContent(size: CGSize, snapshot: GridPresentation, motionVisible: Bool) -> some View {
+
+    /// 汇总根网格/文件夹面板渲染所依赖的状态；令牌未变时 LayerMotionBridge 不重建宿主子树。
+    private func contentToken(for snapshot: GridPresentation, motionVisible: Bool) -> GridContentToken {
+        let trackedMotion = store.uninstallMode && !reduceMotion ? motionVisible : true
+        return GridContentToken(snapshot: snapshot, motionVisible: trackedMotion,
+            presented: store.presented, uninstallMode: store.uninstallMode,
+            showingInformation: store.showingInformation,
+            renamingApp: store.renamingApp, renamingFolder: store.renamingFolder,
+            folderRenameAllowed: store.renamingFolder == nil || store.openFolder == nil,
+            reduceMotion: reduceMotion, layout: store.layout, appsRevision: store.appsRevision,
+            selection: store.selection, dragging: store.dragging, dropIntent: store.dropIntent,
+            dropFlight: .init(id: dropFlight?.id, folder: dropFlight?.folder,
+                              moving: dropFlight?.moving ?? [],
+                              preview: dropFlight.map { ObjectIdentifier($0.preview) }),
+            reorderFlight: .init(id: reorderFlight?.id, folder: nil,
+                                 moving: reorderFlight?.moving ?? [], preview: nil),
+            reorderOffsets: reorderOffsets,
+            running: snapshot.items.map { runningApplications.application(at: $0).map { ObjectIdentifier($0) } },
+            panelBlur: snapshot.folder == nil ? nil : wallpaper.folderImage.map { ObjectIdentifier($0) })
+    }
+
+    private func rootContent(size: CGSize, snapshot: GridPresentation, motionVisible: Bool,
+                             contentToken: LayerContentToken) -> some View {
         VStack(spacing: 0) {
-            LauncherSearchBar(store: store, searchFocused: $searchFocused, isActive: snapshot.identity == interactionIdentity)
+            LauncherSearchBar(store: store, searchFocus: searchFocus, isActive: snapshot.identity == interactionIdentity)
             if store.scanning && store.apps.isEmpty {
                 Spacer(); ProgressView("正在读取应用…"); Spacer()
             } else if snapshot.items.isEmpty {
@@ -113,7 +146,8 @@ struct LauncherView: View {
                               minimumInsetRatio: 0.06,
                               ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible)
             } else {
-                pagedGrid(horizontalInset: size.width * 0.06, snapshot: snapshot, motionVisible: motionVisible)
+                pagedGrid(horizontalInset: size.width * 0.06, snapshot: snapshot,
+                          motionVisible: motionVisible, contentToken: contentToken)
             }
             LauncherPageControls(store: store, snapshot: snapshot)
                 .accessibilityHidden(snapshot.identity != interactionIdentity)
@@ -166,33 +200,45 @@ struct LauncherView: View {
         store.onAppearanceChanged?()
         // 修改 NSWindow 的 style mask 可能替换原生 first responder；
         // 先重置 SwiftUI 焦点绑定，再异步请求搜索框重新获焦。
-        searchFocused = false
+        searchFocus.request(false)
         DispatchQueue.main.async {
             if store.presented && store.openFolder == nil && !store.settings && !store.isRenaming {
-                searchFocused = true
+                searchFocus.request(true)
             }
         }
+    }
+
+    /// 按文件夹内容自适应列数与面板宽度；多页文件夹以最大页项目数确定稳定尺寸。
+    func folderLayout(size: CGSize, snapshot: GridPresentation) -> FolderPanelLayout {
+        FolderPanelGeometry.layout(size: size, pageCounts: snapshot.pages.map(\.count),
+                                   columns: store.layout.columns, rows: store.layout.rows,
+                                   iconSize: store.iconSize)
     }
 
     /// 计算文件夹从源图标槽位展开前的收起态仿射变换。
     func folderCollapsedTransform(_ snapshot: GridPresentation, source: CGRect?, size: CGSize) -> CGAffineTransform {
         guard let source else { return .identity }
-        let destination = FolderPanelGeometry.bounds(size: size, count: snapshot.currentItems.count,
-                                                     columns: store.layout.columns, rows: store.layout.rows)
+        let destination = folderLayout(size: size, snapshot: snapshot).bounds
         return FolderPanelTransform.transform(progress: 0, source: source, destination: destination, size: size)
     }
 
-    func folderPanel(_ id: String, size: CGSize, snapshot: GridPresentation, motionVisible: Bool) -> some View {
+    func folderPanel(_ id: String, size: CGSize, snapshot: GridPresentation, motionVisible: Bool,
+                     contentToken: LayerContentToken) -> some View {
         let isActive = snapshot.identity == interactionIdentity
-        return LauncherFolderPanel(size: size, snapshot: snapshot, columns: store.layout.columns, rows: store.layout.rows,
+        let layout = folderLayout(size: size, snapshot: snapshot)
+        return LauncherFolderPanel(size: size, snapshot: snapshot, layout: layout,
+                                   panelBlurImage: wallpaper.folderImage, dimming: store.dimming,
                                    renaming: isActive && store.renamingFolder == id,
                                    showControls: snapshot.pageCount > 1 || (isActive && !store.selection.isEmpty),
                                    onStartRename: { store.rename(id) },
                                    onFinishRename: { store.finishFolderRename(id, value: $0) }) { rowHeight in
             if snapshot.identity.scrolling {
                 scrollingGrid(rowHeight: rowHeight, minimumInsetRatio: 0,
-                              ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible)
-            } else { pagedGrid(horizontalInset: 0, rowHeight: rowHeight, snapshot: snapshot, motionVisible: motionVisible) }
+                              ids: snapshot.currentItems, focused: snapshot.focused, motionVisible: motionVisible,
+                              columns: layout.columns)
+            } else { pagedGrid(horizontalInset: 0, rowHeight: rowHeight, snapshot: snapshot,
+                               motionVisible: motionVisible, contentToken: contentToken,
+                               columns: layout.columns) }
         } controls: { LauncherPageControls(store: store, snapshot: snapshot) }
     }
 
@@ -215,21 +261,23 @@ struct LauncherView: View {
         }
     }
 
-    func pagedGrid(horizontalInset: Double, rowHeight: Double? = nil, snapshot: GridPresentation, motionVisible: Bool) -> some View {
+    func pagedGrid(horizontalInset: Double, rowHeight: Double? = nil, snapshot: GridPresentation,
+                   motionVisible: Bool, contentToken: LayerContentToken, columns: Int? = nil) -> some View {
         LauncherPageGrid(snapshot: snapshot, horizontalInset: horizontalInset, rowHeight: rowHeight,
-            iconSize: store.iconSize, columns: store.layout.columns, rows: store.layout.rows, presented: store.presented, reduceMotion: reduceMotion,
+            iconSize: store.iconSize, columns: columns ?? store.layout.columns, rows: store.layout.rows, presented: store.presented, reduceMotion: reduceMotion,
             motionVisible: motionVisible, rasterizeDuringMotion: !store.uninstallMode, interactionIdentity: interactionIdentity,
-            interactionGate: interactionGate, hitGeometry: hitGeometry, isCurrent: { $0 == GridInteractionIdentity(store: store) }) { metrics, height, ids, focused, space, visible in
+            interactionGate: interactionGate, hitGeometry: hitGeometry, contentToken: contentToken,
+            isCurrent: { $0 == GridInteractionIdentity(store: store) }) { metrics, height, ids, focused, space, visible in
                 pageGrid(metrics: metrics, height: height, ids: ids, focused: focused, frameSpace: space, motionVisible: visible)
             }
     }
 
     func scrollingGrid(rowHeight: Double, minimumInsetRatio: Double, ids: [String], focused: String?,
-                       frameSpace: AnyHashable = "launcher", motionVisible: Bool) -> some View {
+                       frameSpace: AnyHashable = "launcher", motionVisible: Bool, columns: Int? = nil) -> some View {
         GeometryReader { proxy in
             let viewportWidth = proxy.size.width
             let metrics = GridColumnMetrics.resolve(viewportWidth: viewportWidth,
-                minimumInset: viewportWidth * CGFloat(minimumInsetRatio), columns: store.layout.columns,
+                minimumInset: viewportWidth * CGFloat(minimumInsetRatio), columns: columns ?? store.layout.columns,
                 preferredIconSize: store.iconSize, rowHeight: rowHeight)
             let rowCount = max(1, (ids.count + metrics.columns - 1) / metrics.columns)
             ScrollViewReader { reader in
@@ -279,9 +327,8 @@ struct LauncherView: View {
         let store = self.store
         return LauncherTile(store: store, renderState: renderState, artwork: artwork, height: height,
             reorderOffset: reorderOffsets[id] ?? .zero, dropEdge: dropEdge(for: id), measureCellFrame: measureCellFrame,
-            usesArtworkImage: dropFlight?.folder == id,
             isReady: { gate.permits(GridInteractionIdentity(store: store), presented: store.presented) }) {
-                searchFocused = false
+                searchFocus.request(false)
                 DispatchQueue.main.async { store.rename(id) }
             }
     }

@@ -23,7 +23,7 @@ import AppKit
         let remaining = Set(folders.map(\.id))
         folderImages = folderImages.filter { remaining.contains($0.key) }
     }
-    /// 文件夹预览的前 9 个未隐藏且已扫描到的成员，供缓存位图与液态玻璃实时图块共用。
+    /// 文件夹预览的前 9 个未隐藏且已扫描到的成员，供缓存位图生成使用。
     static func previewApplications(_ id: String, layout: Layout, apps: [String: Application]) -> [Application] {
         let members = layout.folders.first { $0.id == id }?.apps ?? []
         return Array(members.lazy.filter { !layout.hidden.contains($0) }.compactMap { apps[$0] }.prefix(9))

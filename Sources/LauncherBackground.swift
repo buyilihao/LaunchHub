@@ -10,15 +10,20 @@ import ImageIO
 /// 使动画过程无需逐帧执行实时 28pt 模糊着色器。
 enum WallpaperBlurRenderer {
     static let blurRadius: CGFloat = 28
+    /// 文件夹面板内部在常规背景模糊基础上只再加强一点，外部背景保持与未展开时一致。
+    static let folderBlurBoost: CGFloat = 12
 
     /// 背景深度同时驱动模糊强度：0 保持原壁纸，达到深度上限时为完整模糊。
     static func blurRadius(forDimming dimming: Double) -> CGFloat {
         blurRadius * CGFloat(min(max(dimming / AppearanceField.dimming.range.upperBound, 0), 1))
     }
+    /// 面板内虚化严格强于同一深度的外部背景，确保展开前后外部观感不突变。
+    static func folderBlurRadius(forBase base: CGFloat) -> CGFloat {
+        max(0, base) + folderBlurBoost
+    }
     private static let context = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
 
-    /// 按目标视口尺寸降采样解码壁纸缩略图，再交由 Core Image 执行裁切与模糊。
-    static func render(url: URL, targetSize: CGSize, blurRadius: CGFloat = blurRadius) -> NSImage? {
+    private static func loadThumbnail(url: URL, targetSize: CGSize) -> (image: CGImage, renderScale: CGFloat, width: Int, height: Int)? {
         guard targetSize.width > 0, targetSize.height > 0,
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let maxEdge = max(targetSize.width, targetSize.height)
@@ -32,8 +37,26 @@ enum WallpaperBlurRenderer {
             kCGImageSourceThumbnailMaxPixelSize: thumbnailMax
         ]
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return render(cgImage: cgImage, targetSize: targetSize, renderScale: renderScale,
-                      outputWidth: outW, outputHeight: outH, blurRadius: blurRadius)
+        return (cgImage, renderScale, outW, outH)
+    }
+
+    /// 按目标视口尺寸降采样解码壁纸缩略图，再交由 Core Image 执行裁切与模糊。
+    static func render(url: URL, targetSize: CGSize, blurRadius: CGFloat = blurRadius) -> NSImage? {
+        guard let loaded = loadThumbnail(url: url, targetSize: targetSize) else { return nil }
+        return render(cgImage: loaded.image, targetSize: targetSize, renderScale: loaded.renderScale,
+                      outputWidth: loaded.width, outputHeight: loaded.height, blurRadius: blurRadius)
+    }
+
+    /// 单次解码壁纸缩略图并输出常规与文件夹强虚化两种模糊版本，避免重复解码与内存峰值翻倍。
+    static func renderPair(url: URL, targetSize: CGSize, baseBlurRadius: CGFloat,
+                           folderBlurRadius: CGFloat) -> (base: NSImage?, folder: NSImage?)? {
+        guard let loaded = loadThumbnail(url: url, targetSize: targetSize) else { return nil }
+        let base = render(cgImage: loaded.image, targetSize: targetSize, renderScale: loaded.renderScale,
+                          outputWidth: loaded.width, outputHeight: loaded.height, blurRadius: baseBlurRadius)
+        let folder = baseBlurRadius == folderBlurRadius ? base
+            : render(cgImage: loaded.image, targetSize: targetSize, renderScale: loaded.renderScale,
+                     outputWidth: loaded.width, outputHeight: loaded.height, blurRadius: folderBlurRadius)
+        return (base, folder)
     }
 
     static func render(cgImage: CGImage, targetSize: CGSize, renderScale: CGFloat? = nil,
@@ -72,15 +95,17 @@ enum WallpaperBlurRenderer {
 }
 
 /// 仅在可见时解析桌面壁纸 URL（与 WallpaperState 策略一致），
-/// 并在后台预模糊，按 (URL, 量化后的视口尺寸) 缓存结果。
+/// 并在后台预模糊，按 (URL, 量化后的视口尺寸) 同时缓存常规背景与文件夹强虚化背景。
 @MainActor final class BlurredWallpaperController: ObservableObject {
     private struct RenderKey: Equatable {
         let url: URL
         let width: Int
         let height: Int
         let blur: Int
+        let folderBlur: Int
     }
     @Published private(set) var image: NSImage?
+    @Published private(set) var folderImage: NSImage?
     private var lastScreen: NSScreen?
     private var lastPresented = false
     private var lastSize = CGSize.zero
@@ -134,6 +159,7 @@ enum WallpaperBlurRenderer {
         inFlightKey = nil
         dirty = true
         if image != nil { image = nil }
+        if folderImage != nil { folderImage = nil }
     }
 
     private func refreshIfVisible() {
@@ -147,38 +173,49 @@ enum WallpaperBlurRenderer {
             renderedKey = nil
             inFlightKey = nil
             if image != nil { image = nil }
+            if folderImage != nil { folderImage = nil }
             return
         }
         // 按 4pt 量化视口尺寸、2pt 量化模糊半径以抑制细微变化导致的重复渲染，通过 generation 丢弃过期异步结果。
         let blur = CGFloat(Int((lastBlur / 2).rounded()) * 2)
+        let folderBlur = WallpaperBlurRenderer.folderBlurRadius(forBase: blur)
         let key = RenderKey(url: url, width: Int((lastSize.width / 4).rounded()) * 4,
-                            height: Int((lastSize.height / 4).rounded()) * 4, blur: Int(blur))
+                            height: Int((lastSize.height / 4).rounded()) * 4, blur: Int(blur), folderBlur: Int(folderBlur))
         guard renderedKey != key, inFlightKey != key else { return }
         inFlightKey = key
         generation &+= 1
         let token = generation
         let targetSize = lastSize
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            // 深度为 0 时不做模糊与降采样，直接展示原始壁纸。
-            let rendered = blur <= 0 ? NSImage(contentsOf: url)
-                : WallpaperBlurRenderer.render(url: url, targetSize: targetSize, blurRadius: blur)
+            // 深度为 0 时不做模糊与降采样，直接展示原始壁纸；文件夹强虚化背景仍需独立渲染。
+            let pair: (base: NSImage?, folder: NSImage?)
+            if blur <= 0 {
+                pair = (NSImage(contentsOf: url), WallpaperBlurRenderer.render(url: url, targetSize: targetSize, blurRadius: folderBlur))
+            } else if let rendered = WallpaperBlurRenderer.renderPair(url: url, targetSize: targetSize,
+                                                                      baseBlurRadius: blur, folderBlurRadius: folderBlur) {
+                pair = rendered
+            } else {
+                pair = (nil, nil)
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.generation == token else { return }
                 self.inFlightKey = nil
-                self.renderedKey = rendered == nil ? nil : key
-                self.image = rendered
+                self.renderedKey = pair.base == nil ? nil : key
+                self.image = pair.base
+                self.folderImage = pair.folder
             }
         }
     }
 }
 
 /// 承载预模糊不透明壁纸；未就绪时以纯黑占位，避免窗口透出桌面或额外材质层。
+/// 文件夹面板内部使用同一壁纸的加强模糊版本，由面板自行裁剪叠加，外部背景始终保持常规模糊。
 struct LauncherBackgroundView: View {
     let screen: NSScreen?
     let presented: Bool
     let dimming: Double
     let store: Store
-    @StateObject private var wallpaper = BlurredWallpaperController()
+    @ObservedObject var wallpaper: BlurredWallpaperController
 
     private var blur: CGFloat { WallpaperBlurRenderer.blurRadius(forDimming: dimming) }
 

@@ -60,7 +60,12 @@ import AppKit
         }
         scanning = true
         let configuration = self.configuration()
-        let previousSearch = applications().mapValues { (name: $0.name, text: $0.searchText) }
+        let currentApps = applications()
+        let previousSearch = currentApps.mapValues { (name: $0.name, text: $0.searchText) }
+        let previousIconRevisions = currentApps.mapValues(\.iconRevision)
+        let existingShadows = currentApps.values.map {
+            (icon: $0.icon, revision: $0.iconRevision, modified: $0.iconModified)
+        }
         let cachedIconModified = applicationIcons.mapValues(\.modified)
         let work = requested
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -88,6 +93,15 @@ import AppKit
                 }
             }
             let decodedIcons = decoded
+            // 新解码图标与既有图标均在后台预热烘焙阴影，避免首次展开文件夹时在主线程集中绘制。
+            var shadowTargets = existingShadows
+            for record in result.records.values where decodedIcons[record.path] != nil {
+                let revision = previousIconRevisions[record.path].map { $0 &+ 1 } ?? 0
+                shadowTargets.append((icon: decodedIcons[record.path]!, revision: revision, modified: record.modified))
+            }
+            DispatchQueue.global(qos: .utility).async {
+                AppArtwork.prewarmShadowedIcons(shadowTargets)
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 // 增量结果仅在扫描启动时的来源配置未变化时有效；若来源或引用集合已变，

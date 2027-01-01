@@ -14,7 +14,8 @@ import SwiftUI
             if layout.folders != oldValue.folders { folderArtwork.retain(layout.folders) }
         }
     }
-    @Published var apps: [String: Application] = [:] { didSet { projection.applicationsChanged() } }
+    @Published var apps: [String: Application] = [:] { didSet { appsRevision &+= 1; projection.applicationsChanged() } }
+    private(set) var appsRevision: UInt64 = 0
     let projection = LauncherProjection()
     let folderArtwork = FolderArtworkCache()
     /// 搜索关键词：进入搜索时快照当前文件夹与页码，清空后自动还原。
@@ -221,7 +222,4 @@ import SwiftUI
     var visible: [String] { projection.visible(layout: layout, apps: apps, query: query, openFolder: openFolder) }
     func name(_ id: String) -> String { LauncherProjection.name(id, layout: layout, apps: apps) }
     func folderIcon(_ id: String) -> NSImage { folderArtwork.image(id, layout: layout, apps: apps) }
-    func folderPreviewIcons(_ id: String) -> [NSImage] {
-        FolderArtworkCache.previewApplications(id, layout: layout, apps: apps).map(\.icon)
-    }
 }

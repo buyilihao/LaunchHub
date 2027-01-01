@@ -52,7 +52,18 @@ extension PagedInteractionChecks {
         settle(0.05)
         try check(completions == [0, 2, 4] && view.moving.layer?.animation(forKey: "navigation") == nil,
                   "关闭动画时立即到达终点，旧动画不能留下回调或阻塞交互")
-        print("PASS: native CAAnimation, display frame-rate preference, no per-frame SwiftUI evaluation, presentation-based reversal and cancellation")
+        let firstCollapsed = LayerMotionState(transform: CGAffineTransform(translationX: 80, y: 40).scaledBy(x: 0.1, y: 0.1), opacity: 0)
+        view.update(size: size, state: firstCollapsed, initial: nil, revision: 5, timing: nil) { completions.append($0) }
+        settle(0.05)
+        let nextCollapsed = LayerMotionState(transform: CGAffineTransform(translationX: 260, y: 180).scaledBy(x: 0.2, y: 0.2), opacity: 0)
+        view.update(size: size, state: LayerMotionState(), initial: nextCollapsed, revision: 6, timing: .folderOpen) { completions.append($0) }
+        guard let reopen = view.moving.layer?.animation(forKey: "navigation") as? CAAnimationGroup,
+              let position = reopen.animations?.first as? CABasicAnimation,
+              let start = position.fromValue as? NSValue else { throw LayoutError.invalid("隐藏层复用缺少展开动画起点") }
+        try check(abs(start.pointValue.x - nextCollapsed.transform.tx) < 0.001 &&
+                  abs(start.pointValue.y - nextCollapsed.transform.ty) < 0.001,
+                  "复用已隐藏落定的文件夹图层时，再次展开必须从新文件夹图标位置起始")
+        print("PASS: native CAAnimation, display frame-rate preference, no per-frame SwiftUI evaluation, presentation-based reversal, cancellation and retained hidden-layer reopen origin")
     }
 }
 
