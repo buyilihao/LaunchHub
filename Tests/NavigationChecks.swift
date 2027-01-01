@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 
 @main struct NavigationChecks {
     @MainActor static func main() {
@@ -128,7 +129,7 @@ import Combine
         store.query = "no-such-result"; store.navigateGrid(keyCode: 125)
         try check(store.focusedItem == nil && store.keyboardTarget == nil, "空结果不能激活应用")
 
-        store.query = ""; store.layout.pageStarts = [paths[0], paths[2], paths[8]]
+        store.query = ""; store.layout.sort = "custom"; store.layout.pageStarts = [paths[0], paths[2], paths[8]]
         store.returnToHome(); store.navigateGrid(keyCode: 124); store.navigateGrid(keyCode: 124); store.navigateGrid(keyCode: 124)
         try check(store.focusedItem == paths[2] && store.page == 1, "导入短页按真实边界跨页")
         store.selection = [paths[4], paths[5]]
@@ -165,7 +166,7 @@ import Combine
         hidePageObservation.cancel()
 
         // Explicit short pages keep their page boundary when hiding apps on page 2.
-        hideStore.layout.hidden = []; hideStore.layout.order = Array(paths.prefix(6))
+        hideStore.layout.hidden = []; hideStore.layout.sort = "custom"; hideStore.layout.order = Array(paths.prefix(6))
         hideStore.layout.pageStarts = [paths[2], paths[4]]
         hideStore.page = 1
         try check(hideStore.hideApplications([paths[2]]) && hideStore.page == 1 && hideStore.currentItems == [paths[3]],
@@ -210,6 +211,45 @@ import Combine
         try check(!blockedStore.hideApplications(blockedStore.selection) && blockedStore.error != nil &&
                   blockedStore.layout.hidden.isEmpty && blockedStore.page == 1 && blockedStore.selection == [paths[7]],
                   "隐藏写盘失败不得修改布局、跳页或丢失选择")
+
+        // Settings changes preserve the current page and persist the layout.
+        hideStore.layout = Layout()
+        hideStore.layout.columns = 3; hideStore.layout.rows = 2
+        hideStore.layout.order = paths
+        hideStore.apps = Dictionary(uniqueKeysWithValues: paths.map { ($0, Application(id: $0, name: $0, icon: NSImage(), searchText: $0)) })
+        hideStore.error = nil; hideStore.page = 2
+        var settingPageChanges = 0
+        let settingPageObservation = hideStore.$page.dropFirst().sink { _ in settingPageChanges += 1 }
+        SettingsView(store: hideStore).binding(\.hideNames).wrappedValue = true
+        try check(hideStore.layout.hideNames && hideStore.page == 2 && settingPageChanges == 0,
+                  "设置变更应保留当前页")
+        let settingsPersisted = try JSONDecoder().decode(Layout.self, from: Data(contentsOf: hideURL))
+        try check(settingsPersisted.hideNames && settingsPersisted.order == paths && settingsPersisted.columns == 3,
+                  "设置变更应完整持久化")
+        settingPageObservation.cancel()
+
+        // Dragging is silently ignored while searching, in settings, or while reorganizing.
+        let dragStore = Store(stateURL: hideDirectory.appendingPathComponent("drag-silent.json"))
+        dragStore.layout.columns = 3; dragStore.layout.rows = 2; dragStore.layout.sort = "custom"
+        dragStore.layout.order = Array(paths.prefix(6))
+        dragStore.apps = Dictionary(uniqueKeysWithValues: paths.prefix(6).map {
+            ($0, Application(id: $0, name: $0, icon: NSImage(), searchText: $0))
+        })
+        dragStore.query = "Fixture"
+        let dragLayout = dragStore.layout
+        try check(!dragStore.beginDrag(paths[0]) && dragStore.error == nil && dragStore.dragging.isEmpty &&
+                  dragStore.query == "Fixture" && dragStore.layout == dragLayout,
+                  "搜索期间拖动应静默忽略且不弹出错误")
+        dragStore.query = ""; dragStore.settings = true
+        try check(!dragStore.beginDrag(paths[0]) && dragStore.error == nil && dragStore.dragging.isEmpty &&
+                  dragStore.layout == dragLayout, "设置期间拖动应静默忽略且不弹出错误")
+        dragStore.settings = false; dragStore.reorganizing = true
+        try check(!dragStore.beginDrag(paths[0]) && dragStore.error == nil && dragStore.dragging.isEmpty &&
+                  dragStore.layout == dragLayout, "整理期间拖动应静默忽略且不弹出错误")
+        dragStore.reorganizing = false
+        try check(dragStore.beginDrag(paths[0]) && dragStore.dragging == [paths[0]] && dragStore.error == nil,
+                  "正常状态下仍可开始拖动")
+        dragStore.cancelDrag()
 
         print("PASS: return policies, legacy migration, timed/page/folder/search restoration, keyboard grid/search/short-page/scroll navigation, hide-in-place and boundaries")
     }

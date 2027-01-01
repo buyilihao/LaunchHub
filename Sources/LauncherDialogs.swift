@@ -90,7 +90,7 @@ import UniformTypeIdentifiers
         do {
             panel.beginSheetModal(for: try store.dialogHost()) { [weak store] response in
                 guard let store, response == .OK, let url = panel.url, !store.layout.sources.contains(url.path) else { return }
-                store.change { $0.sources.append(url.path) }; store.scan()
+                store.change(preservingPage: true) { $0.sources.append(url.path) }; store.scan()
             }
         } catch { store.error = "添加来源失败：\(error.localizedDescription)" }
     }

@@ -94,18 +94,27 @@ extension Store {
 
     func setSourceEnabled(_ path: String, enabled: Bool) {
         guard layout.sources.contains(path) else { error = "应用来源已不存在：\(path)"; return }
-        change { if enabled { $0.disabledSources.remove(path) } else { $0.disabledSources.insert(path) } }
+        change(preservingPage: true) { if enabled { $0.disabledSources.remove(path) } else { $0.disabledSources.insert(path) } }
         scan()
     }
 
     func removeSource(_ path: String) {
-        change { $0.sources.removeAll { $0 == path }; $0.disabledSources.remove(path) }
+        change(preservingPage: true) { $0.sources.removeAll { $0 == path }; $0.disabledSources.remove(path) }
         scan()
     }
 
     func addSource() { LauncherDialogs.addSource(store: self) }
 
-    func trash(_ id: String) { uninstallRequest = UninstallRequest(id: id) }
+    /// 系统应用不可卸载：已加载应用依据系统归属判断，未加载路径按系统应用目录兜底。
+    func canUninstall(_ id: String) -> Bool {
+        if let app = apps[id] { return !app.isSystemApplication }
+        return !id.hasPrefix("/System/Applications/")
+    }
+
+    func trash(_ id: String) {
+        guard canUninstall(id) else { return }
+        uninstallRequest = UninstallRequest(id: id)
+    }
 
     /// 应用被卸载后同步清理内存列表、布局占位、隐藏标记与自定义别名。
     func removedApplication(_ id: String) {

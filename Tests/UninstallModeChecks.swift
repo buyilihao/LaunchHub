@@ -65,6 +65,26 @@ import AppKit
         store.recordHidden()
         try check(!store.uninstallMode && !store.longPressUninstall, "关闭启动台清除持续模式")
 
+        let system = "/System/Applications/Calendar.app", third = "/Applications/Third.app"
+        let systemByPath = "/System/Applications/Notes.app"
+        store.apps = [
+            system: Application(id: system, name: "Calendar", icon: NSImage(), searchText: "Calendar", isSystem: true),
+            systemByPath: Application(id: systemByPath, name: "Notes", icon: NSImage(), searchText: "Notes"),
+            third: Application(id: third, name: "Third", icon: NSImage(), searchText: "Third", isSystem: false)
+        ]
+        try check(!store.canUninstall(system) && !store.canUninstall(systemByPath) && store.canUninstall(third),
+                  "系统应用不可卸载，普通应用可卸载")
+        let beforeSystemTrash = store.layout
+        store.trash(system); store.trash(systemByPath)
+        try check(store.uninstallRequest == nil && store.error == nil && store.layout == beforeSystemTrash,
+                  "系统应用不能发起卸载、修改布局或弹出错误")
+        store.trash(third)
+        try check(store.uninstallRequest?.id == third && !store.uninstallMode, "普通应用可打开卸载预览")
+        store.uninstallRequest = nil
+        store.apps = [:]
+        store.trash("/System/Applications/Unknown.app")
+        try check(store.uninstallRequest == nil && store.error == nil, "未加载的系统路径同样不能发起卸载")
+
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Layout())) as! [String: Any]
         legacy.removeValue(forKey: "optionUninstall")
         let migrated = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: legacy)).validated()

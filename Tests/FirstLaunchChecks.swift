@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import Carbon
 
 @main struct FirstLaunchChecks {
     @MainActor static func main() throws {
@@ -10,9 +11,27 @@ import Foundation
         precondition(layout.iconSize == 116 && layout.background == "wallpaper" && layout.dimming == 0.30)
         precondition(!layout.hideNames && layout.hideDock && layout.showMenuBarIcon && !layout.showDockIcon && layout.iconStyle == .classic)
         precondition(layout.shortcut == "f4" && layout.resolvedShortcut == KeyShortcut(keyCode: 118, modifiers: 0, label: "F4"))
-        precondition(layout.hotCorner == "bl" && layout.screen == "cursor" && layout.pageReturnPolicy == .always)
+        precondition(layout.hotCorner == "off" && layout.screen == "cursor" && layout.pageReturnPolicy == .always)
         precondition(!layout.showHiddenInSearch && layout.optionUninstall && !layout.systemLaunchKey)
         precondition(layout.customShortcut == nil && layout.sources.isEmpty && layout.disabledSources.isEmpty)
+        func launchEvent(id: AEEventID, propData: OSType?) -> NSAppleEventDescriptor {
+            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: id,
+                targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            if let propData {
+                event.setParam(NSAppleEventDescriptor(enumCode: propData), forKeyword: AEKeyword(keyAEPropData))
+            }
+            return event
+        }
+        let loginItemFlag = OSType(keyAELaunchedAsLogInItem)
+        precondition(LoginLaunch.isBackgroundLaunch(event: launchEvent(id: AEEventID(kAEOpenApplication), propData: loginItemFlag)),
+                     "登录项自动启动事件应识别为后台启动")
+        precondition(!LoginLaunch.isBackgroundLaunch(event: launchEvent(id: AEEventID(kAEOpenApplication), propData: nil)),
+                     "手动打开缺少登录项标记不能后台启动")
+        precondition(!LoginLaunch.isBackgroundLaunch(event: launchEvent(id: AEEventID(kAEOpenApplication), propData: OSType(keyAELaunchedAsServiceItem))),
+                     "其他启动属性不能误判为登录项启动")
+        precondition(!LoginLaunch.isBackgroundLaunch(event: launchEvent(id: AEEventID(kAEReopenApplication), propData: loginItemFlag)),
+                     "仅打开应用事件才可能是登录项启动")
+        precondition(!LoginLaunch.isBackgroundLaunch(event: nil), "无打开事件时按正常启动显示")
         var registrations = 0
         try store.initializeFirstLaunch {
             precondition(FileManager.default.fileExists(atPath: url.path), "保存配置后才能注册登录项")
@@ -25,7 +44,7 @@ import Foundation
         precondition(reopened.layout == layout && registrations == 1, "重启不重复开启登录项")
 
         var existing = layout
-        existing.shortcut = "optionSpace"; existing.hotCorner = "off"; existing.showDockIcon = true
+        existing.shortcut = "optionSpace"; existing.hotCorner = "bl"; existing.showDockIcon = true
         existing.iconSize = 100; existing.dimming = 0.25
         try JSONEncoder().encode(existing).write(to: url)
         let upgraded = Store(stateURL: url)
@@ -58,6 +77,6 @@ import Foundation
             fatalError("配置写入失败必须向调用者报告")
         } catch is CocoaError {}
         precondition(registrations == 1, "无法保存默认配置时不能更改系统登录项")
-        print("PASS: fresh defaults, first-launch registration, restart/upgrade preservation, corrupt configuration and setup failures")
+        print("PASS: fresh defaults, login launch detection, first-launch registration, restart/upgrade preservation, corrupt configuration and setup failures")
     }
 }

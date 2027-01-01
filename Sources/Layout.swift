@@ -48,7 +48,7 @@ struct Layout: Codable, Equatable {
     var descending = false
     var sources: [String] = []
     var disabledSources: Set<String> = []
-    var hotCorner = "bl"
+    var hotCorner = "off"
     var screen = "cursor"
     var background = "wallpaper"
     var dimming = 0.30

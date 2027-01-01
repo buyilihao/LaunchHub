@@ -17,10 +17,9 @@ struct FolderDropReceipt {
 extension Store {
     var canDrop: Bool { !dragging.isEmpty && layout.sort == "custom" && query.isEmpty && !settings && !reorganizing }
     /// 开始拖拽：命中已选项目时按当前可见顺序整体拖动，否则仅拖动单项。
+    /// 搜索、设置或整理期间忽略拖动且不弹出错误提示。
     func beginDrag(_ id: String) -> Bool {
-        guard query.isEmpty, !settings, !reorganizing else {
-            error = "请先清空搜索后拖拽。"; return false
-        }
+        guard query.isEmpty, !settings, !reorganizing else { return false }
         guard materializeCustomOrderIfNeeded() else { return false }
         cancelPageTurn()
         dragging = selection.contains(id) ? visible.filter { selection.contains($0) } : [id]

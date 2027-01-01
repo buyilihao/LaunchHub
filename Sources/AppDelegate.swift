@@ -56,6 +56,8 @@ final class LauncherWindow: NSWindow {
                                    dismiss: { [unowned self] in self.hide() })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 登录项自动启动时仅常驻菜单栏与热键，不主动弹出全屏启动台抢占焦点。
+        let launchedAsLoginItem = LoginLaunch.isBackgroundStartup
         // 启动初期按已保存配置设置 ActivationPolicy，避免 Dock 图标出现短暂闪烁。
         let initialPolicy: NSApplication.ActivationPolicy = store.layout.showDockIcon ? .regular : .accessory
         if NSApp.activationPolicy() != initialPolicy {
@@ -82,7 +84,7 @@ final class LauncherWindow: NSWindow {
         configureIcon(); configurePresence()
         installLocalEventMonitor()
         window.contentView = NSHostingView(rootView: LauncherView(store: store))
-        show()
+        if !launchedAsLoginItem { show() }
     }
 
     /// 将 Store 的 UI 与业务回调绑定到 AppKit 窗口、快捷键及目录监听服务。

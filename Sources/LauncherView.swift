@@ -268,7 +268,7 @@ struct LauncherView: View {
         let renderState = TileRenderState(id: id, app: app, artwork: ObjectIdentifier(artwork), name: store.name(id),
             size: size, frameSpace: frameSpace, focused: focused, selected: store.selection.contains(id),
             hidden: store.dragging.contains(id) || dropFlight?.moving.contains(id) == true || reorderFlight?.moving.contains(id) == true,
-            dropTarget: isFolderDropTarget(id), hideNames: store.layout.hideNames, uninstall: store.uninstallMode,
+            dropTarget: isFolderDropTarget(id), hideNames: store.layout.hideNames, uninstall: store.uninstallMode && store.canUninstall(id),
             motionVisible: motionVisible && store.presented, renamingApp: store.renamingApp == id,
             // 文件夹展开时，保留的根图层仍挂载在后方；此时只允许可见的文件夹标题创建编辑器，
             // 否则隐藏的第二个输入框会抢占焦点并立刻提交。

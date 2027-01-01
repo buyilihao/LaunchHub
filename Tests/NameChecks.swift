@@ -9,6 +9,7 @@ import AppKit
         guard condition else { throw LayoutError.invalid(message) }
     }
     @MainActor static func run() throws {
+        try searchRelevance(URL(fileURLWithPath: CommandLine.arguments[1]))
         try searchOrdering(URL(fileURLWithPath: CommandLine.arguments[1]))
         var cache = NameSearchCache()
         var transformations = 0
@@ -85,6 +86,31 @@ import AppKit
         try check(blocked.error != nil && blocked.name("folder") == "办公工具", "写入失败不能发布未保存的名称")
         print("PASS: display-name editing, persistence, original/alias/pinyin/initial search, name ordering, cancel and restore")
         print("PASS: folder inline rename, initial focus, preserved location, persistence, cancel, empty-name rejection and write failure")
+    }
+    @MainActor static func searchRelevance(_ root: URL) throws {
+        let store = Store(stateURL: root.appendingPathComponent("search-relevance.json"))
+        let exact = "/Applications/Exact.app", prefix = "/Applications/Prefix.app", word = "/Applications/Word.app"
+        let substring = "/Applications/Substring.app", alias = "/Applications/Alias.app", pinyin = "/Applications/Pinyin.app"
+        store.apps = [
+            exact: Application(id: exact, name: "App", icon: NSImage(), searchText: NameSearch.text("App")),
+            prefix: Application(id: prefix, name: "App Store", icon: NSImage(), searchText: NameSearch.text("App Store")),
+            word: Application(id: word, name: "Photo App", icon: NSImage(), searchText: NameSearch.text("Photo App")),
+            substring: Application(id: substring, name: "Reapply", icon: NSImage(), searchText: NameSearch.text("Reapply")),
+            alias: Application(id: alias, name: "Zulu", icon: NSImage(), searchText: NameSearch.text("Zulu")),
+            pinyin: Application(id: pinyin, name: "清理助手", icon: NSImage(), searchText: NameSearch.text("清理助手"))
+        ]
+        store.layout.order = [substring, word, prefix, exact, alias, pinyin]
+        store.layout.aliases[alias] = "App"
+        store.query = "app"
+        try check(store.visible == [alias, exact, prefix, word, substring],
+                  "搜索应按完全匹配、前缀、词首、子串排序且别名与原名称同等权重：\(store.visible)")
+        store.query = "zulu"
+        try check(store.visible == [alias], "设置别名后仍应能按原名称精确命中")
+        store.query = "qlzs"
+        try check(store.visible == [pinyin], "拼音首字母应命中对应应用")
+        store.query = "清理"
+        try check(store.visible == [pinyin], "中文前缀应命中对应应用")
+        print("PASS: search relevance exact/prefix/word-start/substring tiers, alias parity and pinyin initials")
     }
     @MainActor static func searchOrdering(_ root: URL) throws {
         var cache = SearchOrderCache(), comparisons = 0, sources = 0

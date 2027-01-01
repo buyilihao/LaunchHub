@@ -16,7 +16,13 @@ import SwiftUI
         NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let store = Store(stateURL: root.appendingPathComponent("grid-controls.json"))
+        let fixturePaths = (0..<100).map { "/Applications/GridPage\($0).app" }
+        store.layout.order = fixturePaths
+        store.apps = Dictionary(uniqueKeysWithValues: fixturePaths.map {
+            ($0, Application(id: $0, name: $0, icon: NSImage(), searchText: $0))
+        })
         store.settings = true
+        store.page = 2
         store.save()
 
         let window = NSWindow(contentRect: CGRect(x: 50, y: 50, width: 600, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
@@ -57,17 +63,17 @@ import SwiftUI
         defer { withExtendedLifetime(observation) {} }
 
         try press("增加每行数量")
-        try check(store.layout.columns == 8 && store.layout.rows == 5 && publications == 1, "点击增加每行数量应递增至 8")
+        try check(store.layout.columns == 8 && store.layout.rows == 5 && publications == 1 && store.page == 2, "点击增加每行数量应递增至 8 并保留当前页")
         try press("减少每行数量")
-        try check(store.layout.columns == 7 && publications == 2, "点击减少每行数量应递减回 7")
+        try check(store.layout.columns == 7 && publications == 2 && store.page == 2, "点击减少每行数量应递减回 7 并保留当前页")
 
         try press("增加每页行数")
-        try check(store.layout.rows == 6 && publications == 3, "点击增加每页行数应递增至 6")
+        try check(store.layout.rows == 6 && publications == 3 && store.page == 2, "点击增加每页行数应递增至 6 并保留当前页")
         try press("减少每页行数")
-        try check(store.layout.rows == 5 && publications == 4, "点击减少每页行数应递减回 5")
+        try check(store.layout.rows == 5 && publications == 4 && store.page == 2, "点击减少每页行数应递减回 5 并保留当前页")
 
         try press("网格预设：宽松 5×4")
-        try check(store.layout.columns == 5 && store.layout.rows == 4 && publications == 5, "点击宽松预设应单次提交更新为 5×4")
+        try check(store.layout.columns == 5 && store.layout.rows == 4 && publications == 5 && store.page == 2, "点击宽松预设应单次提交更新为 5×4 并保留当前页")
         let selectedPreset = try button(named: "网格预设：宽松 5×4")
         try check((selectedPreset as? NSObject)?.value(forKey: "accessibilityValue") as? String == "已选择", "已激活预设应暴露选中状态")
         try press("网格预设：宽松 5×4")

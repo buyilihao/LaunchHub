@@ -172,7 +172,8 @@ struct InteractionSurface: NSViewRepresentable {
             if let id = config.tiles.first(where: { $0.value.contains(point) })?.key {
                 origin = point; source = id; sourceIdentity = config.identity
                 sourceIconFrame = config.tiles[id]?.regions.first
-                if store.apps[id] != nil, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
+                if store.apps[id] != nil, store.canUninstall(id),
+                   event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty {
                     scheduleLongPressUninstall(for: id)
                 }
                 return nil
@@ -199,7 +200,7 @@ struct InteractionSurface: NSViewRepresentable {
                     guard let self, let current = self.config, self.origin != nil, !self.moved,
                           self.source == id, self.window?.isKeyWindow == true, self.window?.isVisible == true,
                           self.sourceIdentity == current.identity, current.permitsGridInteraction,
-                          current.store.currentItems.contains(id) else { return }
+                          current.store.currentItems.contains(id), current.store.canUninstall(id) else { return }
                     self.longPressTriggered = current.store.beginLongPressUninstall()
                 }
             }

@@ -9,7 +9,7 @@ struct LauncherMainMenu: View {
     @ObservedObject var store: Store
     var body: some View {
         Button("设置…") { store.settings = true }
-        Button(store.layout.scrolling ? "分页浏览" : "滚动浏览") { store.change { $0.scrolling.toggle() } }
+        Button(store.layout.scrolling ? "分页浏览" : "滚动浏览") { store.change(preservingPage: true) { $0.scrolling.toggle() } }
         Divider()
         Button("整理布局…") { store.beginReorganize() }.disabled(!store.query.isEmpty || store.openFolder != nil)
         if store.arrangementUndoAvailable { Button("撤销上次整理") { store.undoReorganize() } }
@@ -56,8 +56,10 @@ struct LauncherTileMenu: View {
                 ForEach(state.folders.folders) { folder in Button(folder.name) { store.change(preservingPage: true) { $0.move([id], before: nil, into: folder.id) } } }
             }
             Button("隐藏") { store.hideApplications([id]) }
-            Divider()
-            Button("卸载…", role: .destructive) { store.trash(id) }
+            if store.canUninstall(id) {
+                Divider()
+                Button("卸载…", role: .destructive) { store.trash(id) }
+            }
         } else {
             Button("重命名") {
                 onRename()

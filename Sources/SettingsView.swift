@@ -12,7 +12,7 @@ struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status == .enabled
     private var iconAppearance: IconAppearance { colorScheme == .dark ? .dark : .light }
     func binding<T>(_ key: WritableKeyPath<Layout, T>) -> Binding<T> {
-        Binding(get: { store.layout[keyPath: key] }, set: { value in store.change { $0[keyPath: key] = value } })
+        Binding(get: { store.layout[keyPath: key] }, set: { value in store.change(preservingPage: true) { $0[keyPath: key] = value } })
     }
     var body: some View {
         VStack(spacing: 20) {
@@ -30,7 +30,7 @@ struct SettingsView: View {
                             GridCountStepper(title: "每页行数", unit: "行", value: binding(\.rows), range: 2...8)
                             GridLayoutPresets(columns: store.layout.columns, rows: store.layout.rows) { columns, rows in
                                 guard store.layout.columns != columns || store.layout.rows != rows else { return }
-                                store.change {
+                                store.change(preservingPage: true) {
                                     $0.columns = columns
                                     $0.rows = rows
                                 }
