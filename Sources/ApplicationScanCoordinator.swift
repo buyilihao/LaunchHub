@@ -9,22 +9,39 @@ import AppKit
     private let prepare: () throws -> ApplicationSourceChanges?
     private let publish: ([String: Application], ApplicationScanResult) -> Void
     private let scanningChanged: (Bool) -> Void
-    private let failure: (String) -> Void
+    private let reportIssues: ([String]) -> Void
     private var scanning = false { didSet { scanningChanged(scanning) } }
     private var pendingApplicationChanges: ApplicationSourceChanges?
     private var applicationIcons: [String: (modified: Date?, image: NSImage)] = [:]
+    private var issues: [String: String] = [:]
+    private var watchIssue: String?
+    private var reportedIssues: [String] = []
 
     init(configuration: @escaping () -> ApplicationSourceConfiguration,
          applications: @escaping () -> [String: Application],
          prepare: @escaping () throws -> ApplicationSourceChanges?,
          publish: @escaping ([String: Application], ApplicationScanResult) -> Void,
-         scanningChanged: @escaping (Bool) -> Void, failure: @escaping (String) -> Void) {
+         scanningChanged: @escaping (Bool) -> Void,
+         issues: @escaping ([String]) -> Void) {
         self.configuration = configuration
         self.applications = applications
         self.prepare = prepare
         self.publish = publish
         self.scanningChanged = scanningChanged
-        self.failure = failure
+        self.reportIssues = issues
+    }
+
+    private func publishIssues() {
+        var next = Array(issues.values).sorted()
+        if let watchIssue { next.insert(watchIssue, at: 0) }
+        guard next != reportedIssues else { return }
+        reportedIssues = next
+        reportIssues(next)
+    }
+
+    func reportMonitorFailure(_ message: String) {
+        watchIssue = message
+        publishIssues()
     }
 
     /// 合并待扫描变更并在后台线程执行扫描与图标预解码，完成后回到主线程提交快照。
@@ -32,7 +49,11 @@ import AppKit
         var requested = changes
         do {
             if let configurationChanges = try prepare() { requested = requested.merging(configurationChanges) }
-        } catch { failure("应用来源监听失败：\(error.localizedDescription)"); return }
+            if watchIssue != nil { watchIssue = nil; publishIssues() }
+        } catch {
+            reportMonitorFailure("应用来源监听失败：\(error.localizedDescription)")
+            return
+        }
         guard !scanning else {
             pendingApplicationChanges = pendingApplicationChanges.map { $0.merging(requested) } ?? requested
             return
@@ -99,10 +120,16 @@ import AppKit
                         isSystem: record.isSystem)
                 }
                 self.publish(applications, result)
+                if work.full {
+                    self.issues = result.issues
+                } else {
+                    for key in result.checkedKeys { self.issues.removeValue(forKey: key) }
+                    for (key, message) in result.issues { self.issues[key] = message }
+                }
+                self.publishIssues()
                 let next = self.pendingApplicationChanges
                 self.pendingApplicationChanges = nil
                 self.scanning = false
-                if !result.errors.isEmpty { self.failure(result.errors.joined(separator: "\n")) }
                 // 先提交当前有效快照再消费下一批合并变更，避免持续安装过程饿死可见进度。
                 if let next { self.scan(changes: next) }
             }

@@ -17,7 +17,7 @@ struct SystemLaunchKeyFilter {
     }
 }
 
-/// 系统 F4 启动台键事件监听控制器：依赖辅助功能权限创建会话级 CGEventTap，并在系统停用监听时上报失败。
+/// F4（启动台键）事件监听控制器：依赖辅助功能权限创建会话级 CGEventTap，并在系统停用监听时上报失败。
 @MainActor final class SystemLaunchKeyController {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -29,7 +29,7 @@ struct SystemLaunchKeyFilter {
     func setEnabled(_ enabled: Bool) throws {
         if !enabled { stop(); return }
         guard AXIsProcessTrusted() else {
-            throw LayoutError.invalid("系统 F4 键需要辅助功能权限。请在系统设置 → 隐私与安全性 → 辅助功能中允许 LaunchHub，然后重新开启此选项。")
+            throw LayoutError.invalid("F4（启动台键）需要辅助功能权限。请在系统设置 → 隐私与安全性 → 辅助功能中允许 LaunchHub，然后重新连接。")
         }
         if isRunning { return }
         stop()
@@ -41,16 +41,16 @@ struct SystemLaunchKeyFilter {
                     Unmanaged<SystemLaunchKeyController>.fromOpaque(pointer).takeUnretainedValue().handle(type, event)
                 }
             }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
-            throw LayoutError.invalid("无法创建系统 F4 键事件监听，请检查辅助功能权限。")
+            throw LayoutError.invalid("无法创建 F4（启动台键）事件监听，请检查辅助功能权限。")
         }
         guard let newSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newTap, 0) else {
             CFMachPortInvalidate(newTap)
-            throw LayoutError.invalid("无法创建系统 F4 键事件源")
+            throw LayoutError.invalid("无法创建 F4（启动台键）事件源")
         }
         tap = newTap; source = newSource
         CFRunLoopAddSource(CFRunLoopGetMain(), newSource, .commonModes)
         CGEvent.tapEnable(tap: newTap, enable: true)
-        guard isRunning else { stop(); throw LayoutError.invalid("系统 F4 键监听未能启用") }
+        guard isRunning else { stop(); throw LayoutError.invalid("F4（启动台键）监听未能启用") }
     }
     func stop() {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
@@ -62,7 +62,7 @@ struct SystemLaunchKeyFilter {
             // 显式暴露失败状态；已被系统停用的监听器绝不能伪装成仍在运行。
             stop()
             DispatchQueue.main.async { [weak self] in
-                self?.onFailure?("系统停用了 F4 键监听（\(type == .tapDisabledByTimeout ? "事件处理超时" : "系统输入状态变化")）。请在设置中重新启用。")
+                self?.onFailure?("系统停用了 F4（启动台键）监听（\(type == .tapDisabledByTimeout ? "事件处理超时" : "系统输入状态变化")）。请在设置中重新连接。")
             }
             return Unmanaged.passUnretained(event)
         }

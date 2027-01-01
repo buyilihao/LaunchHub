@@ -37,6 +37,28 @@ import Foundation
         precondition(legacy.folders == grouped.folders && legacy.order == grouped.order && legacy.pageStarts == [destination.id], "清理旧空组，但保留有隐藏或离线成员的分组")
         _ = try legacy.validated()
         }
+        var hiding = Layout()
+        let hideTop = "/Applications/HideTop.app", hideTail = "/Applications/HideTail.app"
+        hiding.order = [hideTop, folder, hideTail]
+        hiding.pageStarts = [folder]
+        hiding.folders = [Folder(id: folder, name: "工作", apps: [a, b, c], pageStarts: [c])]
+        hiding.hide([b])
+        precondition(hiding.hidden == [b] && hiding.order == [hideTop, folder, hideTail, b] &&
+                     hiding.folders[0].apps == [a, c] && hiding.folders[0].pageStarts == [c],
+                     "隐藏文件夹成员应移出文件夹并保留顶层折叠位置")
+        hiding.hide([a, c])
+        precondition(hiding.folders.isEmpty && !hiding.order.contains(folder) && hiding.order == [hideTop, hideTail, b, a, c] &&
+                     hiding.pageStarts == [hideTail],
+                     "隐藏文件夹最后成员后应删除空壳文件夹并修正顶层分页边界")
+        _ = try hiding.validated()
+        var shell = Layout()
+        let shellFolder = "shell-folder"
+        shell.order = [hideTop, shellFolder]
+        shell.folders = [Folder(id: shellFolder, name: "空壳", apps: [a], pageStarts: nil)]
+        shell.hide([a])
+        precondition(shell.folders.isEmpty && shell.order == [hideTop, a] && shell.hidden == [a] && !shell.order.contains(shellFolder),
+                     "隐藏唯一成员后不得残留空壳文件夹")
+        _ = try shell.validated()
         layout.hidden.insert(a)
         let restored = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(layout)).validated()
         precondition(restored == layout, "备份应完整保留布局")
@@ -131,6 +153,6 @@ import Foundation
         _ = try KeyShortcut(keyCode: 118, modifiers: 0, label: "F4").validated()
         withShortcut.customShortcut = nil
         do { _ = try withShortcut.validated(); fatalError("custom模式需要具体键位") } catch LayoutError.invalid { }
-        print("PASS: reconcile, grouping, movement, ungroup, backup round-trip, invalid structure/settings/version, unavailable source preservation, drag grouping, folder reorder, cross-page batch placement, rejected invalid drops, v1 migration, dimming range narrowing, strict v2 decoding, custom shortcut persistence/validation")
+        print("PASS: reconcile, grouping, movement, ungroup, hidden folder members and shell cleanup, backup round-trip, invalid structure/settings/version, unavailable source preservation, drag grouping, folder reorder, cross-page batch placement, rejected invalid drops, v1 migration, dimming range narrowing, strict v2 decoding, custom shortcut persistence/validation")
     }
 }

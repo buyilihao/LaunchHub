@@ -182,10 +182,25 @@ import SwiftUI
         hideStore.page = 1; hideStore.activate(pagedFolder.id); hideStore.page = 1
         try check(hideStore.hideApplications([paths[12]]) && hideStore.openFolder == pagedFolder.id && hideStore.page == 1 && hideStore.currentItems == [paths[13]],
                   "文件夹第二页隐藏应用应停留在文件夹第二页")
-        try check(hideStore.hideApplications([paths[13]]) && hideStore.openFolder == pagedFolder.id && hideStore.page == 0,
-                  "文件夹末页清空后夹取到文件夹第一页")
+        try check(hideStore.hideApplications([paths[13]]) && hideStore.openFolder == pagedFolder.id && hideStore.page == 0 &&
+                  hideStore.layout.folders.first?.apps == Array(paths[6..<12]) &&
+                  hideStore.layout.order.contains(paths[12]) && hideStore.layout.order.contains(paths[13]),
+                  "文件夹末页清空后夹取到文件夹第一页，隐藏成员移回顶层以便取消隐藏恢复")
         hideStore.closeFolder()
         try check(hideStore.openFolder == nil && hideStore.page == 1, "关闭文件夹后仍回到原主页面")
+
+        // Hiding the last folder member from search results must not leave an empty shell folder.
+        hideStore.layout.hidden = []; hideStore.layout.pageStarts = nil
+        let shellFolder = Folder(id: "shell-folder", name: "空壳", apps: [paths[1]])
+        hideStore.layout.folders = [shellFolder]
+        hideStore.layout.order = [paths[0], shellFolder.id, paths[2]]
+        hideStore.query = "Fixture"; hideStore.page = 0
+        try check(hideStore.hideApplications([paths[1]]) && hideStore.layout.folders.isEmpty &&
+                  !hideStore.layout.order.contains(shellFolder.id) && hideStore.layout.hidden.contains(paths[1]) &&
+                  !hideStore.visible.contains(paths[1]) && !hideStore.visible.contains(shellFolder.id),
+                  "从搜索结果隐藏文件夹最后成员应移除空壳文件夹且不残留空图块")
+        _ = try hideStore.layout.validated()
+        hideStore.query = ""
 
         // Hiding on page 2 of multi-page search results preserves search page and pre-search root page.
         hideStore.layout.hidden = []; hideStore.layout.folders = []; hideStore.layout.order = paths

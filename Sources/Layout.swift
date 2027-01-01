@@ -57,14 +57,16 @@ struct Layout: Codable, Equatable {
     var showMenuBarIcon = true
     var showDockIcon = false
     var optionUninstall = true
-    var systemLaunchKey = false
     var pinchMode: PinchMode = .off
     var iconStyle: IconStyle = .classic
 
     init() {}
-    enum CodingKeys: String, CodingKey { case version, order, pageStarts, folders, hidden, lastOpened, aliases, columns, rows, iconSize, scrolling, hideDock, hideNames, showHiddenInSearch, resetPage, resetPageDelay, sort, descending, sources, disabledSources, hotCorner, screen, background, dimming, shortcut, customShortcut, showMenuBarIcon, showDockIcon, optionUninstall, systemLaunchKey, pinchMode, iconStyle }
+    private enum LegacyCodingKeys: String, CodingKey { case systemLaunchKey }
+    enum CodingKeys: String, CodingKey { case version, order, pageStarts, folders, hidden, lastOpened, aliases, columns, rows, iconSize, scrolling, hideDock, hideNames, showHiddenInSearch, resetPage, resetPageDelay, sort, descending, sources, disabledSources, hotCorner, screen, background, dimming, shortcut, customShortcut, showMenuBarIcon, showDockIcon, optionUninstall, pinchMode, iconStyle }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        let legacyValues = try decoder.container(keyedBy: LegacyCodingKeys.self)
+        let legacySystemLaunchKey = try legacyValues.decodeIfPresent(Bool.self, forKey: .systemLaunchKey) ?? false
         let sourceVersion = try values.decode(Int.self, forKey: .version)
         guard sourceVersion == 1 || sourceVersion == 2 || sourceVersion == 3 else { throw LayoutError.invalid("不支持的备份版本：\(sourceVersion)") }
         order = try values.decode([String].self, forKey: .order)
@@ -87,8 +89,6 @@ struct Layout: Codable, Equatable {
         resetPageDelay = try values.decodeIfPresent(Int.self, forKey: .resetPageDelay) ?? 0
         // 新增的 Option 卸载手势对既有布局默认开启。
         optionUninstall = try values.decodeIfPresent(Bool.self, forKey: .optionUninstall) ?? true
-        // 既有安装从未拦截系统 Launchpad 按键，迁移时保持关闭。
-        systemLaunchKey = try values.decodeIfPresent(Bool.self, forKey: .systemLaunchKey) ?? false
         // 手势功能上线前创建的布局不启用全局触控监听。
         pinchMode = try values.decodeIfPresent(PinchMode.self, forKey: .pinchMode) ?? .off
         iconStyle = try values.decodeIfPresent(IconStyle.self, forKey: .iconStyle) ?? .classic
@@ -113,6 +113,8 @@ struct Layout: Codable, Equatable {
             background = decodedBackground
         }
         shortcut = try values.decode(String.self, forKey: .shortcut)
+        // 旧版独立的“系统 F4 键”已合并到单一 F4（启动台键）选项。
+        if legacySystemLaunchKey { shortcut = "f4" }
         if sourceVersion >= 2 {
             customShortcut = try values.decodeIfPresent(KeyShortcut.self, forKey: .customShortcut)
             showMenuBarIcon = try values.decode(Bool.self, forKey: .showMenuBarIcon)
@@ -168,6 +170,20 @@ struct Layout: Codable, Equatable {
     }
     mutating func removeFromLayout(_ ids: Set<String>) {
         detachFromLayout(ids)
+        removeEmptyFolders()
+    }
+    /// 隐藏应用并将文件夹内成员移回顶层，避免产生空壳文件夹。
+    mutating func hide(_ ids: Set<String>) {
+        hidden.formUnion(ids)
+        var moved: [String] = []
+        for index in folders.indices {
+            let members = folders[index].apps.filter { ids.contains($0) }
+            guard !members.isEmpty else { continue }
+            folders[index].pageStarts = PageLayout.removing(ids, order: folders[index].apps, starts: folders[index].pageStarts)
+            folders[index].apps.removeAll { ids.contains($0) }
+            moved += members.filter { !order.contains($0) && !moved.contains($0) }
+        }
+        order += moved
         removeEmptyFolders()
     }
     mutating func removeEmptyFolders() {

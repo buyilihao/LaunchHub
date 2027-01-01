@@ -41,7 +41,7 @@ final class LauncherWindow: NSWindow {
     lazy var corner = HotCorner { [weak self] in self?.toggle() }
     lazy var sourceMonitor = ApplicationSourceMonitor(
         changed: { [weak self] in self?.store.scan(changes: $0) },
-        failure: { [weak self] in self?.store.error = $0 })
+        failure: { [weak self] in self?.store.reportSourceMonitorFailure($0) })
     var pageWheel = PageWheelInput()
     var visibilityRevision = 0
     let menuBar = LauncherMenuBar()
@@ -111,9 +111,14 @@ final class LauncherWindow: NSWindow {
                                         return try self.sourceMonitor.configure(ApplicationSourceConfiguration(layout: self.store.layout),
                                                     knownApplications: Set(self.store.apps.keys)).scan
                                        }
+        store.onSourceReconnect = { [weak self] in
+            guard let self else { return }
+            self.sourceMonitor.invalidateRoots()
+            self.store.scan()
+        }
     }
 
-    /// 配置系统 F4 启动台按键监听；在录制快捷键、设置、整理或重命名等模态场景下忽略触发。
+    /// 配置 F4（启动台键）系统按键监听；在录制快捷键、设置、整理或重命名等模态场景下忽略触发。
     private func configureSystemLaunchKey() {
         systemLaunchKey.onActivate = { [weak self] in
                                       guard let self, !self.store.recordingShortcut, !self.store.settings,
@@ -121,15 +126,15 @@ final class LauncherWindow: NSWindow {
                                       self.toggle()
                                      }
         systemLaunchKey.onFailure = { [weak self] message in
-                                     self?.store.systemLaunchKeyRunning = false; self?.store.error = message
+                                     self?.store.systemLaunchKeyRunning = false
+                                     self?.store.systemLaunchKeyIssue = message
                                     }
         store.onSystemLaunchKeyChange = { [weak self] enabled in
-                                         guard let self else { throw LayoutError.invalid("系统 F4 键服务已停止") }
+                                         guard let self else { throw LayoutError.invalid("F4 启动台键服务已停止") }
                                          defer { self.store.systemLaunchKeyRunning = self.systemLaunchKey.isRunning }
                                          try self.systemLaunchKey.setEnabled(enabled)
                                         }
-        do { try store.onSystemLaunchKeyChange?(store.layout.systemLaunchKey) }
-        catch { store.error = error.localizedDescription }
+        store.reconnectSystemLaunchKey()
     }
 
     /// 配置触控板捏合手势监听，并在设置或模态场景中忽略手势触发。
@@ -137,15 +142,14 @@ final class LauncherWindow: NSWindow {
         pinch.onGesture = { [weak self] direction in self?.handlePinch(direction) }
         pinch.onFailure = { [weak self] message in
             self?.store.pinchRunning = false
-            self?.store.error = message
+            self?.store.pinchIssue = message
         }
         store.onPinchModeChange = { [weak self] mode in
             guard let self else { throw LayoutError.invalid("触控板手势服务已停止") }
             defer { self.store.pinchRunning = self.pinch.isRunning }
             try self.pinch.setMode(mode)
         }
-        do { try store.onPinchModeChange?(store.layout.pinchMode) }
-        catch { store.error = error.localizedDescription }
+        store.reconnectPinchGesture()
     }
 
     /// 内捏打开启动台，外张收起启动台。
@@ -182,7 +186,7 @@ final class LauncherWindow: NSWindow {
         do {
             let update = try sourceMonitor.configure(ApplicationSourceConfiguration(layout: store.layout), knownApplications: Set(store.apps.keys))
             if let changes = update.scan { store.scan(changes: changes) }
-        } catch { store.error = "应用来源监听失败：\(error.localizedDescription)" }
+        } catch { store.reportSourceMonitorFailure("应用来源监听失败：\(error.localizedDescription)") }
     }
 
     /// 卷挂载/卸载/重命名后使监听根路径失效并触发重新扫描。

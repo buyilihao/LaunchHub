@@ -24,7 +24,27 @@ extension ApplicationSourceChecks {
         try check(firstCompletionHadApps, "稳定来源下有待处理事件也必须先发布本轮结果，不能持续饿死展示")
         store.prepareApplicationScan = { throw LayoutError.invalid("fixture watch failed") }
         store.scan()
-        try check(scans == 2 && store.error?.contains("fixture watch failed") == true && !store.scanning, "监听失败不能悄悄扫描成功")
+        try check(scans == 2 && store.error == nil && store.sourceIssues.contains(where: { $0.contains("fixture watch failed") }) && !store.scanning,
+                  "监听失败只进入设置页常驻提示，不开启扫描也不弹全局错误")
+        store.prepareApplicationScan = { preparation += 1; return nil }
+        store.scan()
+        try await wait("监听恢复后清除常驻提示") { scans == 3 && !store.scanning }
+        try check(store.error == nil && store.sourceIssues.isEmpty, "成功重新配置监听后应清除监听故障提示")
+
+        let missingSource = root.appendingPathComponent("missing-source")
+        store.layout.sources = [missingSource.path]
+        var reconnects = 0
+        store.onSourceReconnect = { reconnects += 1; store.scan() }
+        store.scan()
+        try await wait("失效来源扫描完成") { scans == 4 && !store.scanning }
+        try check(store.error == nil && store.sourceIssue(for: missingSource.path)?.contains(missingSource.path) == true &&
+                  store.otherSourceIssues.isEmpty && !store.sourceAvailable(missingSource.path),
+                  "失效来源应记录为设置页常驻诊断而不是全局模态错误")
+        try FileManager.default.createDirectory(at: missingSource, withIntermediateDirectories: true)
+        store.reconnectSources()
+        try await wait("重新连接来源后清除诊断") { scans == 5 && !store.scanning }
+        try check(reconnects == 1 && store.sourceIssues.isEmpty && store.sourceAvailable(missingSource.path),
+                  "重新连接按钮应触发重扫并清除已恢复来源的警告")
     }
     static func scannerChecks(_ root: URL) throws {
         let source = root.appendingPathComponent("scopes-source")

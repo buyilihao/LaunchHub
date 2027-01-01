@@ -61,8 +61,10 @@ import SwiftUI
     @Published var renamingFolder: String?
     var isRenaming: Bool { renamingApp != nil || renamingFolder != nil }
     @Published var systemLaunchKeyRunning = false
+    @Published var systemLaunchKeyIssue: String?
     var onSystemLaunchKeyChange: ((Bool) throws -> Void)?
     @Published var pinchRunning = false
+    @Published var pinchIssue: String?
     var onPinchModeChange: ((PinchMode) throws -> Void)?
     @Published var iconPreviews: [String: NSImage] = [:]
     var onIconStyleChange: ((IconStyle) throws -> Void)?
@@ -91,6 +93,8 @@ import SwiftUI
     @Published var recordingShortcut = false
     var onShortcutChange: ((KeyShortcut?) throws -> Void)?
     var onAppearanceChanged: (() -> Void)?
+    var onSourceReconnect: (() -> Void)?
+    @Published var sourceIssues: [String] = []
     var dismiss: (() -> Void)?
     var restoreAfterFailedLaunch: (() -> Void)?
     let openApplication: ApplicationLaunching.Open
@@ -109,7 +113,7 @@ import SwiftUI
         prepare: { [unowned self] in try prepareApplicationScan?() },
         publish: { [unowned self] applications, result in applyScan(applications, result: result) },
         scanningChanged: { [unowned self] in scanning = $0 },
-        failure: { [unowned self] in error = $0 })
+        issues: { [unowned self] in reportSourceIssues($0) })
 
     init(stateURL: URL? = nil, openApplication: @escaping ApplicationLaunching.Open = ApplicationLaunching.open) {
         self.openApplication = openApplication
@@ -150,6 +154,42 @@ import SwiftUI
 
     func scan() { scan(changes: .complete) }
     func scan(changes: ApplicationSourceChanges) { applicationScan.scan(changes: changes) }
+
+    func reportSourceIssues(_ next: [String]) {
+        if sourceIssues != next { sourceIssues = next }
+    }
+
+    /// 记录来源监听流故障（如 FSEvents 事件缺失），成功后由下一次扫描配置清除。
+    func reportSourceMonitorFailure(_ message: String) {
+        applicationScan.reportMonitorFailure(message)
+    }
+
+    /// 重新连接来源监听并触发全量扫描，供设置页“重新连接”按钮调用。
+    func reconnectSources() {
+        if let onSourceReconnect { onSourceReconnect() } else { scan() }
+    }
+
+    private func issue(_ message: String, references path: String) -> Bool {
+        let forms = Set([path, SourceSelection.lexicalPath(path), SourceSelection.canonicalPath(path)])
+        return forms.contains { form in
+            guard !form.isEmpty, let range = message.range(of: form) else { return false }
+            let tail = message[range.upperBound...]
+            return tail.isEmpty || tail.hasPrefix("：") || tail.hasPrefix(":") || tail.hasPrefix("\n")
+        }
+    }
+
+    func sourceIssue(for path: String) -> String? {
+        sourceIssues.first { issue($0, references: path) }
+    }
+
+    var otherSourceIssues: [String] {
+        sourceIssues.filter { message in !layout.sources.contains { issue(message, references: $0) } }
+    }
+
+    func sourceAvailable(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
 
     /// 将扫描结果与现有布局合并：新发现应用按本地化名称排序追加，同时保留离线应用占位。
     private func applyScan(_ applications: [String: Application], result: ApplicationScanResult) {

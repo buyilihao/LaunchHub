@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var tab = "appearance"
     @State private var login = SMAppService.mainApp.status == .enabled
+    @State private var launchHubInDock = false
     private var iconAppearance: IconAppearance { colorScheme == .dark ? .dark : .light }
     func binding<T>(_ key: WritableKeyPath<Layout, T>) -> Binding<T> {
         Binding(get: { store.layout[keyPath: key] }, set: { value in store.change(preservingPage: true) { $0[keyPath: key] = value } })
@@ -28,19 +29,20 @@ struct SettingsView: View {
                             Picker("浏览样式", selection: binding(\.scrolling)) { Text("分页").tag(false); Text("滚动").tag(true) }
                             GridCountStepper(title: "每行数量", unit: "个", value: binding(\.columns), range: 3...12)
                             GridCountStepper(title: "每页行数", unit: "行", value: binding(\.rows), range: 2...8)
-                            GridLayoutPresets(columns: store.layout.columns, rows: store.layout.rows) { columns, rows in
-                                guard store.layout.columns != columns || store.layout.rows != rows else { return }
-                                store.change(preservingPage: true) {
-                                    $0.columns = columns
-                                    $0.rows = rows
-                                }
-                            }
                             LabeledContent("图标大小") { AppearanceSlider(store: store, field: .iconSize) }
                             LabeledContent("背景", value: "系统壁纸")
-                            LabeledContent("背景深度") { AppearanceSlider(store: store, field: .dimming) }
+                            LabeledContent("背景模糊") { AppearanceSlider(store: store, field: .dimming) }
                             Toggle("隐藏应用名称", isOn: binding(\.hideNames))
                             Toggle("显示菜单栏图标", isOn: binding(\.showMenuBarIcon))
                             Toggle("显示程序坞图标", isOn: binding(\.showDockIcon))
+                                .help("仅控制 LaunchHub 运行时是否在程序坞显示图标")
+                            if !launchHubInDock {
+                                Button("将 LaunchHub 添加到程序坞") {
+                                    if LauncherActions.addToDock(Bundle.main.bundleURL, name: "LaunchHub", store: store, dismissOnAdd: false) {
+                                        launchHubInDock = true
+                                    }
+                                }.help("将 LaunchHub 固定保留在程序坞，退出或重启后仍存在")
+                            }
                             LabeledContent("应用图标") {
                                 HStack(spacing: 8) {
                                     ForEach(IconStyle.allCases) { style in
@@ -66,33 +68,29 @@ struct SettingsView: View {
                             Picker("全局快捷键", selection: Binding(get: { store.layout.shortcut }, set: { mode in
                                 do { try store.updateShortcut(mode) } catch { store.error = error.localizedDescription }
                             })) {
-                                Text("⌥ 空格").tag("optionSpace"); Text("⌃ 空格").tag("controlSpace"); Text("F4").tag("f4"); Text("关闭").tag("off")
+                                Text("F4（启动台键）").tag("f4"); Text("⌥ 空格").tag("optionSpace"); Text("⌃ 空格").tag("controlSpace"); Text("关闭").tag("off")
                                 if let shortcut = store.layout.customShortcut { Text(shortcut.display).tag("custom") }
                             }.disabled(store.recordingShortcut)
                             ShortcutRecorder(store: store)
-                            Toggle("系统 F4 键", isOn: Binding(get: { store.layout.systemLaunchKey }, set: { enabled in
-                                do { try store.updateSystemLaunchKey(enabled) } catch { store.error = error.localizedDescription }
-                            }))
-                            if !AXIsProcessTrusted() {
-                                Text("接管键盘上的启动台键需要辅助功能权限。").font(.callout).foregroundStyle(.secondary)
-                                Button("请求辅助功能权限…") {
-                                    store.settings = false; store.dismiss?()
-                                    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-                                    _ = AXIsProcessTrustedWithOptions(options)
-                                }
-                            } else if store.layout.systemLaunchKey && !store.systemLaunchKeyRunning {
-                                Button("重新连接系统 F4 键") {
-                                    do { try store.updateSystemLaunchKey(true) } catch { store.error = error.localizedDescription }
+                            if store.layout.shortcut == "f4" {
+                                if !AXIsProcessTrusted() {
+                                    Text("接管键盘上的 F4 启动台键需要辅助功能权限。").font(.callout).foregroundStyle(.secondary)
+                                    Button("请求辅助功能权限…") {
+                                        store.settings = false; store.dismiss?()
+                                        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                                        _ = AXIsProcessTrustedWithOptions(options)
+                                    }
+                                } else if !store.systemLaunchKeyRunning {
+                                    Text(store.systemLaunchKeyIssue ?? "F4 启动台键未在监听。").font(.callout).foregroundStyle(.secondary)
+                                    Button("重新连接 F4 启动台键") { store.reconnectSystemLaunchKey() }
                                 }
                             }
                             Toggle("触控板四指捏合", isOn: Binding(get: { store.layout.pinchMode != .off }, set: { enabled in
                                 do { try store.updatePinchMode(enabled ? .four : .off) } catch { store.error = error.localizedDescription }
                             }))
                             if store.layout.pinchMode != .off && !store.pinchRunning {
-                                Text("捏合手势未在监听：请在系统设置 → 隐私与安全性中允许 LaunchHub 使用“辅助功能”或“输入监控”，然后重新连接。").font(.callout).foregroundStyle(.secondary)
-                                Button("重新连接触控板手势") {
-                                    do { try store.updatePinchMode(store.layout.pinchMode) } catch { store.error = error.localizedDescription }
-                                }
+                                Text(store.pinchIssue ?? "捏合手势未在监听：请在系统设置 → 隐私与安全性中允许 LaunchHub 使用“辅助功能”或“输入监控”，然后重新连接。").font(.callout).foregroundStyle(.secondary)
+                                Button("重新连接触控板手势") { store.reconnectPinchGesture() }
                             } else {
                                 Text("拇指与三指内捏打开启动台，外张收起启动台。").font(.callout).foregroundStyle(.secondary)
                             }
@@ -112,11 +110,30 @@ struct SettingsView: View {
                                     Text(displayPath(path))
                                 }
                                 ForEach(store.layout.sources, id: \.self) { path in
-                                    HStack {
-                                        Toggle(isOn: Binding(get: { !store.layout.disabledSources.contains(path) }, set: { store.setSourceEnabled(path, enabled: $0) })) {
-                                            Text(path).lineLimit(1).help(path)
-                                        }.toggleStyle(.switch).accessibilityLabel("启用来源：\(path)")
-                                        Button("移除") { store.removeSource(path) }.accessibilityLabel("移除来源：\(path)")
+                                    let enabled = !store.layout.disabledSources.contains(path)
+                                    let issue = store.sourceIssue(for: path)
+                                    let unavailable = enabled && (issue != nil || !store.sourceAvailable(path))
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack {
+                                            Toggle(isOn: Binding(get: { enabled }, set: { store.setSourceEnabled(path, enabled: $0) })) {
+                                                Text(path).lineLimit(1).help(path)
+                                            }.toggleStyle(.switch).accessibilityLabel("启用来源：\(path)")
+                                            Button("移除") { store.removeSource(path) }.accessibilityLabel("移除来源：\(path)")
+                                        }
+                                        .opacity(unavailable ? 0.65 : 1)
+                                        if unavailable {
+                                            Text(issue ?? "来源不可用，请检查磁盘是否已连接。").font(.callout).foregroundStyle(.secondary)
+                                            Button("重新连接") { store.reconnectSources() }
+                                                .accessibilityLabel("重新连接来源：\(path)")
+                                        }
+                                    }
+                                }
+                                if !store.otherSourceIssues.isEmpty {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        ForEach(store.otherSourceIssues, id: \.self) { issue in
+                                            Text(issue).font(.callout).foregroundStyle(.secondary)
+                                        }
+                                        Button("重新连接") { store.reconnectSources() }
                                     }
                                 }
                                 Button("添加文件夹…") { store.addSource() }
@@ -137,6 +154,7 @@ struct SettingsView: View {
             }
         }.padding(24).frame(width: 570, height: 570)
             .onAppear {
+                launchHubInDock = LauncherActions.isInDock(Bundle.main.bundleURL)
                 do { try store.prepareIconPreviews() }
                 catch { store.error = error.localizedDescription }
             }
@@ -221,44 +239,6 @@ struct GridCountStepper: View {
     }
 }
 
-/// 常用行列组合（宽松 / 默认 / 紧凑）快捷切换按钮组。
-struct GridLayoutPresets: View {
-    private struct Preset: Identifiable {
-        let label: String
-        let columns: Int
-        let rows: Int
-        var id: String { "\(columns)x\(rows)" }
-        var title: String { "\(label) \(columns)×\(rows)" }
-    }
-
-    private static let presets = [
-        Preset(label: "宽松", columns: 5, rows: 4),
-        Preset(label: "默认", columns: 7, rows: 5),
-        Preset(label: "紧凑", columns: 9, rows: 6)
-    ]
-
-    let columns: Int
-    let rows: Int
-    let select: (Int, Int) -> Void
-
-    var body: some View {
-        LabeledContent("网格预设") {
-            HStack(spacing: 6) {
-                ForEach(Self.presets) { preset in
-                    let selected = columns == preset.columns && rows == preset.rows
-                    Button(preset.title) {
-                        select(preset.columns, preset.rows)
-                    }
-                    .buttonStyle(GridPresetButtonStyle(selected: selected))
-                    .help("设为每行 \(preset.columns) 个、每页 \(preset.rows) 行")
-                    .accessibilityLabel("网格预设：\(preset.title)")
-                    .accessibilityValue(selected ? "已选择" : "")
-                }
-            }
-        }
-    }
-}
-
 private struct GridStepperButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         GridStepperButtonBody(configuration: configuration)
@@ -282,43 +262,6 @@ private struct GridStepperButtonBody: View {
             .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .onHover { hovered = isEnabled && $0 }
             .onChange(of: isEnabled) { _, enabled in if !enabled { hovered = false } }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
-    }
-}
-
-private struct GridPresetButtonStyle: ButtonStyle {
-    let selected: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        GridPresetButtonBody(configuration: configuration, selected: selected)
-    }
-}
-
-private struct GridPresetButtonBody: View {
-    let configuration: ButtonStyle.Configuration
-    let selected: Bool
-    @State private var hovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        configuration.label
-            .font(.callout.monospacedDigit().weight(selected ? .medium : .regular))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected
-                        ? Color.accentColor.opacity(configuration.isPressed ? 0.30 : 0.22)
-                        : Color.primary.opacity(configuration.isPressed ? 0.18 : hovered ? 0.12 : 0.06))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(selected ? Color.accentColor : Color.primary.opacity(hovered ? 0.22 : 0.12), lineWidth: selected ? 1.5 : 1)
-            )
-            .scaleEffect(reduceMotion || !configuration.isPressed ? 1 : 0.97)
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .onHover { hovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
     }

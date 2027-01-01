@@ -1,4 +1,4 @@
-// 启动台全局主菜单与图块上下文菜单：汇总视图切换、布局备份及单个应用/文件夹操作。
+// 启动台全局主菜单与图块上下文菜单：提供设置、布局整理与单个应用/文件夹操作。
 // 菜单项仅将用户指令转发给 Store 与 LauncherActions，不持有独立业务状态。
 
 import SwiftUI
@@ -9,14 +9,10 @@ struct LauncherMainMenu: View {
     @ObservedObject var store: Store
     var body: some View {
         Button("设置…") { store.settings = true }
-        Button(store.layout.scrolling ? "分页浏览" : "滚动浏览") { store.change(preservingPage: true) { $0.scrolling.toggle() } }
         Divider()
         Button("整理布局…") { store.beginReorganize() }.disabled(!store.query.isEmpty || store.openFolder != nil)
         if store.arrangementUndoAvailable { Button("撤销上次整理") { store.undoReorganize() } }
-        Button("刷新应用") { store.scan() }
-        Button("导入旧版启动台布局…") { store.importLegacyLaunchpad() }
         Divider()
-        Button("将 LaunchHub 添加到程序坞") { LauncherActions.addToDock(Bundle.main.bundleURL, name: "LaunchHub", store: store) }
         Button("退出 LaunchHub") { NSApp.terminate(nil) }
     }
 }

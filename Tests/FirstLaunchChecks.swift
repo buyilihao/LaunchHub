@@ -12,7 +12,7 @@ import Carbon
         precondition(!layout.hideNames && layout.hideDock && layout.showMenuBarIcon && !layout.showDockIcon && layout.iconStyle == .classic)
         precondition(layout.shortcut == "f4" && layout.resolvedShortcut == KeyShortcut(keyCode: 118, modifiers: 0, label: "F4"))
         precondition(layout.hotCorner == "off" && layout.screen == "cursor" && layout.pageReturnPolicy == .always)
-        precondition(!layout.showHiddenInSearch && layout.optionUninstall && !layout.systemLaunchKey)
+        precondition(!layout.showHiddenInSearch && layout.optionUninstall)
         precondition(layout.customShortcut == nil && layout.sources.isEmpty && layout.disabledSources.isEmpty)
         func launchEvent(id: AEEventID, propData: OSType?) -> NSAppleEventDescriptor {
             let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: id,

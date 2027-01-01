@@ -5,21 +5,26 @@ import AppKit
 
 /// 主线程系统动作集合，统一处理操作反馈、模态确认与启动台窗口收起时机。
 @MainActor enum LauncherActions {
-    static func addToDock(_ id: String, store: Store) {
-        guard let app = store.apps[id] else { return }
-        addToDock(URL(fileURLWithPath: id), name: app.name, store: store)
+    static func isInDock(_ url: URL) -> Bool {
+        guard let entries = try? DockIntegration.readApplications() else { return false }
+        return (try? DockIntegration.contains(url, in: entries)) ?? false
     }
-    static func addToDock(_ url: URL, name: String, store: Store) {
+    @discardableResult static func addToDock(_ id: String, store: Store) -> Bool {
+        guard let app = store.apps[id] else { return false }
+        return addToDock(URL(fileURLWithPath: id), name: app.name, store: store)
+    }
+    @discardableResult static func addToDock(_ url: URL, name: String, store: Store, dismissOnAdd: Bool = true) -> Bool {
         do {
             let result = try DockIntegration.add(url, name: name,
                 backupURL: store.stateURL.deletingLastPathComponent().appendingPathComponent("dock.before-add.plist"))
             switch result {
-            case .added: store.dismiss?()
+            case .added:
+                if dismissOnAdd { store.dismiss?() }
+                return true
             case .alreadyPresent:
-                let alert = NSAlert(); alert.messageText = "“\(name)”已在程序坞中"
-                alert.addButton(withTitle: "好"); alert.runModal()
+                return true
             }
-        } catch { store.error = error.localizedDescription }
+        } catch { store.error = error.localizedDescription; return false }
     }
     static func showInfo(_ id: String, store: Store) {
         guard !store.showingInformation else { return }

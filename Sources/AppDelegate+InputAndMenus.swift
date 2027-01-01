@@ -25,6 +25,7 @@ extension AppDelegate {
         guard !store.recordingShortcut else { return }
         do { try hotkeys.replace(with: store.layout.resolvedShortcut) }
         catch { store.error = error.localizedDescription }
+        store.reconnectSystemLaunchKey()
     }
 
     /// 构建状态栏图标与主菜单（包含标准“编辑”菜单，保证搜索框与重命名框支持 Cmd+C/V/X/A）。

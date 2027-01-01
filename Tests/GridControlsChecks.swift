@@ -72,15 +72,15 @@ import SwiftUI
         try press("减少每页行数")
         try check(store.layout.rows == 5 && publications == 4 && store.page == 2, "点击减少每页行数应递减回 5 并保留当前页")
 
-        try press("网格预设：宽松 5×4")
-        try check(store.layout.columns == 5 && store.layout.rows == 4 && publications == 5 && store.page == 2, "点击宽松预设应单次提交更新为 5×4 并保留当前页")
-        let selectedPreset = try button(named: "网格预设：宽松 5×4")
-        try check((selectedPreset as? NSObject)?.value(forKey: "accessibilityValue") as? String == "已选择", "已激活预设应暴露选中状态")
-        try press("网格预设：宽松 5×4")
-        try check(publications == 5, "重复点击已激活预设不应触发额外保存")
-
         let persisted = try JSONDecoder().decode(Layout.self, from: Data(contentsOf: store.stateURL))
-        try check(persisted.columns == 5 && persisted.rows == 4, "预设修改应已落盘")
+        try check(persisted.columns == 7 && persisted.rows == 5, "步进器修改应已落盘")
+        let presetButtons = elements(window.contentView!).compactMap { node -> String? in
+            guard node.accessibilityRole?() == .button else { return nil }
+            let label = node.accessibilityLabel?() ?? ""
+            let title = node.accessibilityTitle?() ?? ""
+            return label.contains("网格预设") || title.contains("网格预设") ? label + title : nil
+        }
+        try check(presetButtons.isEmpty, "设置页不应再展示与步进器重复的网格预设")
 
         store.change { $0.columns = 3; $0.rows = 2 }
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
@@ -92,6 +92,6 @@ import SwiftUI
         try check(button(named: "增加每行数量").isAccessibilityEnabled?() == false, "每行数量达到上限 12 时增加按钮应禁用")
         try check(button(named: "增加每页行数").isAccessibilityEnabled?() == false, "每页行数达到上限 8 时增加按钮应禁用")
 
-        print("PASS: horizontal grid stepper buttons, bounds disabling, and atomic grid presets")
+        print("PASS: horizontal grid stepper buttons, bounds disabling, persistence, and no duplicate grid presets")
     }
 }

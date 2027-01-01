@@ -1,5 +1,5 @@
-// Store 偏好与系统集成扩展：管理外观实时预览/提交，以及快捷键、系统 F4、图标样式和触控板手势切换。
-// 系统级服务开关均遵循“先切换服务 -> 持久化 -> 异常回滚服务”的一致性边界。
+// Store 偏好与系统集成扩展：管理外观实时预览/提交，以及快捷键、F4 启动台键、图标样式和触控板手势切换。
+// 系统级服务开关均遵循“先切换服务 -> 持久化 -> 异常回滚服务”的一致性边界；非致命权限状态仅记录为设置页常驻提示。
 
 import AppKit
 
@@ -55,20 +55,26 @@ extension Store {
         recordingShortcut = true
     }
 
-    /// 切换系统 F4 启动键拦截：持久化失败时自动回滚外部服务状态。
-    func updateSystemLaunchKey(_ enabled: Bool) throws {
-        guard let onSystemLaunchKeyChange else { throw LayoutError.invalid("系统 F4 键服务尚未就绪") }
-        var candidate = layout; candidate.systemLaunchKey = enabled
-        let previous = layout.systemLaunchKey
+    /// 按当前 F4（启动台键）选择同步系统按键拦截；权限缺失或监听失败只保留设置内提示，不弹全局错误。
+    func reconnectSystemLaunchKey() {
+        let enabled = layout.shortcut == "f4"
         do {
-            try onSystemLaunchKeyChange(enabled)
-            try persist(candidate)
-            layout = candidate
+            try onSystemLaunchKeyChange?(enabled)
+            systemLaunchKeyIssue = nil
         } catch {
-            let failure = error
-            do { try onSystemLaunchKeyChange(previous) }
-            catch { throw LayoutError.invalid("\(failure.localizedDescription)；恢复原系统 F4 键状态也失败：\(error.localizedDescription)") }
-            throw failure
+            systemLaunchKeyRunning = false
+            systemLaunchKeyIssue = error.localizedDescription
+        }
+    }
+
+    /// 重新连接当前触控板捏合模式；失败仅更新常驻警告文案，不弹全局错误。
+    func reconnectPinchGesture() {
+        do {
+            try onPinchModeChange?(layout.pinchMode)
+            if layout.pinchMode == .off || pinchRunning { pinchIssue = nil }
+        } catch {
+            pinchRunning = false
+            pinchIssue = error.localizedDescription
         }
     }
 
@@ -99,10 +105,12 @@ extension Store {
             try onPinchModeChange(mode)
             try persist(candidate)
             layout = candidate
+            pinchIssue = nil
         } catch {
             let failure = error
             do { try onPinchModeChange(previous) }
             catch { throw LayoutError.invalid("\(failure.localizedDescription)；恢复原触控板手势状态也失败：\(error.localizedDescription)") }
+            pinchIssue = layout.pinchMode == .off || pinchRunning ? nil : failure.localizedDescription
             throw failure
         }
     }
@@ -130,5 +138,6 @@ extension Store {
             catch { throw LayoutError.invalid("\(failure.localizedDescription)；恢复原快捷键也失败：\(error.localizedDescription)") }
             throw failure
         }
+        reconnectSystemLaunchKey()
     }
 }

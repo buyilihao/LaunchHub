@@ -32,6 +32,16 @@ struct ApplicationScanResult {
     var removed = Set<String>()
     var invalidatedIcons = Set<String>()
     var errors: [String] = []
+    /// 按来源根或导入入口聚合的诊断文本，供设置页常驻提示定位失效来源。
+    var issues: [String: String] = [:]
+    /// 本次扫描实际检查过的来源/入口键，用于增量扫描时清除已恢复的旧诊断。
+    var checkedKeys = Set<String>()
+
+    mutating func report(_ message: String, key: String) {
+        errors.append(message)
+        if let existing = issues[key] { issues[key] = existing + "\n" + message }
+        else { issues[key] = message }
+    }
 }
 
 enum ApplicationScanner {
@@ -71,11 +81,17 @@ enum ApplicationScanner {
         let dirty = Set(changes.paths.map(identityPath))
         let dirtyForms = dirty.union(changes.paths.map(SourceSelection.lexicalPath))
         var scopes = Set<Scope>()
+        var checkedKeys = Set<String>()
         for root in roots {
-            if changes.full { scopes.insert(Scope(path: root, application: false)); continue }
+            if changes.full {
+                scopes.insert(Scope(path: root, application: false))
+                checkedKeys.insert(root)
+                continue
+            }
             for path in dirty {
                 if SourceSelection.contains(path, path: root) {
                     scopes.insert(Scope(path: root, application: false))
+                    checkedKeys.insert(root)
                 } else if SourceSelection.contains(root, path: path) {
                     let relative = path.dropFirst(root.count).split(separator: "/")
                     // 父目录扫描不进入 .app 包内部或隐藏目录；单独配置的嵌套来源会在各自的迭代中处理，保持既有语义。
@@ -87,7 +103,10 @@ enum ApplicationScanner {
                         candidate.appendPathComponent(String(component))
                         if component.lowercased().hasSuffix(".app") { application = true; break }
                     }
-                    if !hidden { scopes.insert(Scope(path: candidate.path, application: application)) }
+                    if !hidden {
+                        scopes.insert(Scope(path: candidate.path, application: application))
+                        checkedKeys.insert(root)
+                    }
                 }
             }
         }
@@ -112,7 +131,10 @@ enum ApplicationScanner {
             result.removed = Set(previous.keys.filter { affected(SourceSelection.lexicalPath($0)) })
         }
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .creationDateKey, .contentModificationDateKey]
-        func add(_ url: URL, path: String) {
+        func sourceKey(for path: String) -> String {
+            roots.filter { SourceSelection.contains($0, path: path) }.max { $0.count < $1.count } ?? path
+        }
+        func add(_ url: URL, path: String, key: String) {
             guard path != ownApplication, result.records[path] == nil else { return }
             do {
                 let values = try url.resourceValues(forKeys: keys)
@@ -130,53 +152,56 @@ enum ApplicationScanner {
                 if changes.invalidatesAllIcons || dirtyForms.contains(where: { SourceSelection.contains(path, path: $0) }) {
                     result.invalidatedIcons.insert(path)
                 }
-            } catch { result.errors.append("\(path)：\(error.localizedDescription)") }
+            } catch { result.report("\(path)：\(error.localizedDescription)", key: key) }
         }
         for scope in scopes {
             let url = URL(fileURLWithPath: scope.path)
+            let key = sourceKey(for: scope.path)
             // URL 的 isDirectory 会将悬空符号链接视为普通 false；使用 stat 跟随链接目标，
             // 可为离线的自定义来源保留 ENOENT 诊断信息，而不是静默当作普通文件处理。
             var attributes = stat()
             guard stat(scope.path, &attributes) == 0 else {
                 if errno == ENOENT {
-                    if selection.isCustomRoot(scope.path) { result.errors.append("应用来源不存在：\(scope.path)") }
-                } else { result.errors.append("\(scope.path)：\(String(cString: strerror(errno)))") }
+                    if selection.isCustomRoot(scope.path) { result.report("应用来源不存在：\(scope.path)", key: key) }
+                } else { result.report("\(scope.path)：\(String(cString: strerror(errno)))", key: key) }
                 continue
             }
-            if scope.application { add(url, path: identityPath(scope.path)); continue }
+            if scope.application { add(url, path: identityPath(scope.path), key: key); continue }
             guard attributes.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR) else {
-                if roots.contains(scope.path) { result.errors.append("应用来源不是目录：\(scope.path)") }
+                if roots.contains(scope.path) { result.report("应用来源不是目录：\(scope.path)", key: key) }
                 continue
             }
             guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles], errorHandler: { url, error in
-                result.errors.append("\(url.path)：\(error.localizedDescription)"); return true
-            }) else { result.errors.append("无法读取：\(scope.path)"); continue }
+                result.report("\(url.path)：\(error.localizedDescription)", key: key); return true
+            }) else { result.report("无法读取：\(scope.path)", key: key); continue }
             for case let entry as URL in enumerator where entry.pathExtension.lowercased() == "app" {
                 enumerator.skipDescendants()
-                add(entry, path: identityPath(entry.path))
+                add(entry, path: identityPath(entry.path), key: key)
             }
         }
         for reference in configuration.references where result.records[reference] == nil {
             guard changes.full || affected(SourceSelection.lexicalPath(reference)) else { continue }
+            checkedKeys.insert(reference)
             guard selection.allowsReferencedEntry(reference) else { continue }
             var attributes = stat()
             guard stat(reference, &attributes) == 0 else {
                 // 指向离线应用的已保存符号链接当前无存活目标，但与缺失应用一致应保留其布局位置。
-                if errno != ENOENT { result.errors.append("\(reference)：\(String(cString: strerror(errno)))") }
+                if errno != ENOENT { result.report("\(reference)：\(String(cString: strerror(errno)))", key: reference) }
                 continue
             }
             let url = URL(fileURLWithPath: reference)
             do {
                 let values = try url.resourceValues(forKeys: [.isAliasFileKey, .isApplicationKey])
                 guard values.isAliasFile == true || values.isApplication == true else {
-                    result.errors.append("导入入口不是应用或别名：\(reference)"); continue
+                    result.report("导入入口不是应用或别名：\(reference)", key: reference); continue
                 }
-                add(url, path: reference)
+                add(url, path: reference, key: reference)
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
                 // 缺失的启动入口继续保留既有布局位置。
-            } catch { result.errors.append("\(reference)：\(error.localizedDescription)") }
+            } catch { result.report("\(reference)：\(error.localizedDescription)", key: reference) }
         }
         result.removed.subtract(result.records.keys)
+        result.checkedKeys = checkedKeys
         return result
     }
 }

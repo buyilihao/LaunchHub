@@ -40,7 +40,7 @@ extension Store {
     @discardableResult func hideApplications<S: Sequence>(_ ids: S) -> Bool where S.Element == String {
         let targets = Set(ids.filter { apps[$0] != nil })
         guard !targets.isEmpty else { selection = []; return false }
-        return change(preservingPage: true) { $0.hidden.formUnion(targets) }
+        return change(preservingPage: true) { $0.hide(targets) }
     }
 
     @discardableResult func unhideApplication(_ id: String) -> Bool {
