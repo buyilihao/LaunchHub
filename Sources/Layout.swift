@@ -3,16 +3,18 @@
 
 import Foundation
 
-/// 触控板捏合手势触发模式。
-enum PinchMode: String, Codable, CaseIterable, Identifiable {
-    case off, three, fourOrFive, five
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .off: return "关闭"
-        case .three: return "三指捏合"
-        case .fourOrFive: return "四指或五指捏合"
-        case .five: return "五指捏合"
+/// 触控板捏合手势开关：与系统启动台一致，仅提供四指（拇指加三指）捏合。
+enum PinchMode: String, Codable, CaseIterable {
+    case off, four
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        // 兼容曾保存过的三指/五指及“四指或五指”模式，统一收敛为四指捏合。
+        switch raw {
+        case "off": self = .off
+        case "four", "fourOrFive", "three", "five": self = .four
+        default: throw DecodingError.dataCorruptedError(in: container, debugDescription: "未知触控板捏合模式：\(raw)")
         }
     }
 }

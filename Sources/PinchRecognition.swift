@@ -3,15 +3,8 @@
 import Foundation
 
 extension PinchMode {
-    func accepts(_ count: Int) -> Bool {
-        switch self {
-        case .off: return false
-        case .three: return count == 3
-        case .fourOrFive: return count == 4 || count == 5
-        case .five: return count == 5
-        }
-    }
-    var maximumCount: Int { self == .off ? 0 : self == .three ? 3 : 5 }
+    func accepts(_ count: Int) -> Bool { self == .four && count == 4 }
+    var maximumCount: Int { self == .four ? 4 : 0 }
 }
 
 /// 单个触控设备上的活跃触点；id 必须跨帧保持 NSTouch identity 的等价性。
@@ -81,7 +74,7 @@ struct PinchRecognizer {
         if contacts.isEmpty { tracking = nil; waitingForRelease = false; return nil }
         if cancelled { tracking = nil; waitingForRelease = true; return nil }
         guard mode != .off, !waitingForRelease else { return nil }
-        // 四指触摸序列中途抬起一指不能转为三指快捷手势，直接锁定直至全部手指抬起。
+        // 手指数量中途增减必须锁定至全部抬起，避免局部抬指或补指后重新形成捏合。
         if contacts.count > mode.maximumCount {
             tracking = nil; waitingForRelease = true; return nil
         }
@@ -90,7 +83,7 @@ struct PinchRecognizer {
             return nil
         }
         let geometry = Self.geometry(contacts)
-        guard var baseline = tracking else {
+        guard let baseline = tracking else {
             guard geometry.radius >= calibration.minimumRadius else { return nil }
             tracking = Tracking(ids: ids, center: geometry.center, radius: geometry.radius, startedAt: timestamp)
             return nil
@@ -99,15 +92,7 @@ struct PinchRecognizer {
             tracking = nil; waitingForRelease = true; return nil
         }
         if ids != baseline.ids {
-            // 4/5 指模式下允许后续补落第五指，但新增触点带来的几何跳变不是捏合运动，需以新触点集重置基线。
-            if mode == .fourOrFive, ids.isSuperset(of: baseline.ids), ids.count == 5,
-               geometry.radius >= calibration.minimumRadius {
-                baseline.ids = ids; baseline.center = geometry.center; baseline.radius = geometry.radius
-                tracking = baseline
-            } else {
-                tracking = nil; waitingForRelease = true
-            }
-            return nil
+            tracking = nil; waitingForRelease = true; return nil
         }
         let translation = hypot(geometry.center.x - baseline.center.x, geometry.center.y - baseline.center.y)
         if translation > calibration.maximumTranslation {

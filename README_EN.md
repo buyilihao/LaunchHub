@@ -86,7 +86,7 @@ sudo xattr -rd com.apple.quarantine /Applications/LaunchHub.app
 | Search | Type app name, Pinyin, initials, or alias |
 | Keyboard navigation | Arrow keys to select, `Return` to open; `Esc` to cancel, clear search, or dismiss |
 | Paging | Click page dots or use the scroll wheel |
-| Trackpad pinch | After enabling in Settings → Behavior, pinch inward to open LaunchHub and outward to dismiss it |
+| Trackpad pinch | After enabling four-finger pinch in Settings → Behavior, pinch inward with thumb and three fingers to open LaunchHub and outward to dismiss it |
 | Multi-select & arrange | `⌘`-click to multi-select; drag to move or group; open "Arrange Layout…" from the main menu |
 | Rename | Edit the icon or folder title in place (saves a display alias only, never renames files on disk) |
 | Uninstall | Long-press an icon to enter uninstall mode, or hold `Option` to reveal uninstall badges; also available from the context menu |
