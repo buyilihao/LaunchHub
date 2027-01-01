@@ -30,6 +30,7 @@ final class LauncherWindow: NSWindow {
     var status: NSStatusItem!
     let hotkeys = HotKeyController()
     let systemLaunchKey = SystemLaunchKeyController()
+    let pinch = PinchGestureController()
     var handler: EventHandlerRef?
     var monitor: Any?
     var cornerObservation: AnyCancellable?
@@ -69,6 +70,7 @@ final class LauncherWindow: NSWindow {
         // 在加载图标与构建 SwiftUI 视图树前先注册呼出入口，确保启动初期即可响应热键。
         installHotKeyHandler()
         configureSystemLaunchKey()
+        configurePinchGesture()
         installObservers()
 
         do { try store.initializeFirstLaunch(registerLoginItem: LoginStartup.enable) }
@@ -128,6 +130,34 @@ final class LauncherWindow: NSWindow {
         catch { store.error = error.localizedDescription }
     }
 
+    /// 配置触控板捏合手势监听，并在设置或模态场景中忽略手势触发。
+    private func configurePinchGesture() {
+        pinch.onGesture = { [weak self] direction in self?.handlePinch(direction) }
+        pinch.onFailure = { [weak self] message in
+            self?.store.pinchRunning = false
+            self?.store.error = message
+        }
+        store.onPinchModeChange = { [weak self] mode in
+            guard let self else { throw LayoutError.invalid("触控板手势服务已停止") }
+            defer { self.store.pinchRunning = self.pinch.isRunning }
+            try self.pinch.setMode(mode)
+        }
+        do { try store.onPinchModeChange?(store.layout.pinchMode) }
+        catch { store.error = error.localizedDescription }
+    }
+
+    /// 内捏打开启动台，外张收起启动台。
+    private func handlePinch(_ direction: PinchRecognizer.Direction) {
+        guard !store.recordingShortcut, !store.settings, !store.reorganizing,
+              store.uninstallRequest == nil, !store.isRenaming else { return }
+        switch direction {
+        case .inward: show()
+        case .outward:
+            guard window.isVisible, store.presented else { return }
+            hide()
+        }
+    }
+
     private func installObservers() {
         cornerObservation = store.$layout.map(\.hotCorner).removeDuplicates().sink { [weak self] corner in
                                                                                     self?.corner.configure(corner)
@@ -167,6 +197,7 @@ final class LauncherWindow: NSWindow {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
         systemLaunchKey.stop()
+        pinch.stop()
         if let monitor { NSEvent.removeMonitor(monitor) }
         if let handler { RemoveEventHandler(handler) }
     }

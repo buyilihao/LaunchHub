@@ -31,7 +31,7 @@
 
 ## Features
 
-- **Summon & search**: `F4`, custom global hotkey, hot corner, or menu bar; search by Chinese, Pinyin, initials, or custom aliases and press Return to launch.
+- **Summon & search**: trackpad pinch gesture, `F4`, custom global hotkey, hot corner, or menu bar; search by Chinese, Pinyin, initials, or custom aliases and press Return to launch.
 - **Grid & folders**: Fullscreen launcher with paging or scrolling; drag to reorder, cross-page moves, per-folder paging, `⌘` multi-select, and in-place renaming.
 - **One-click arrange**: Sorts by name with system apps first by default, with configurable system app/folder placement; automatic snapshot before arranging and one-step undo.
 - **Clean uninstall**: Long-press or hold `Option` to enter uninstall mode, pick related files by category to move to Trash, and automatically clean up leftover Dock items.
@@ -77,6 +77,7 @@ sudo xattr -rd com.apple.quarantine /Applications/LaunchHub.app
 
 - A fresh install registers login startup by default; approve it in System Settings → General → Login Items if prompted.
 - Taking over the system `F4` key requires Accessibility permission; Finder "Show Info" requires Automation permission.
+- The trackpad pinch gesture must be enabled in Settings → Behavior and requires Accessibility or Input Monitoring permission.
 
 ### Common Operations
 
@@ -85,6 +86,7 @@ sudo xattr -rd com.apple.quarantine /Applications/LaunchHub.app
 | Search | Type app name, Pinyin, initials, or alias |
 | Keyboard navigation | Arrow keys to select, `Return` to open; `Esc` to cancel, clear search, or dismiss |
 | Paging | Click page dots or use the scroll wheel |
+| Trackpad pinch | After enabling in Settings → Behavior, pinch inward to open LaunchHub and outward to dismiss it |
 | Multi-select & arrange | `⌘`-click to multi-select; drag to move or group; open "Arrange Layout…" from the main menu |
 | Rename | Edit the icon or folder title in place (saves a display alias only, never renames files on disk) |
 | Uninstall | Long-press an icon to enter uninstall mode, or hold `Option` to reveal uninstall badges; also available from the context menu |
@@ -108,7 +110,6 @@ JSON backups remain compatible with legacy v1/v2 layouts and migrate automatical
 - Release builds are locally self-signed without Developer ID notarization; Gatekeeper may block the first launch (see the security note above).
 - Uninstall does not escalate privileges; shared or name-only matched related files are unselected by default.
 - Auto-update, membership, and device management are not implemented.
-- Trackpad pinch gestures are not wired into the running app and are not a currently available feature.
 
 ## Credits & License
 

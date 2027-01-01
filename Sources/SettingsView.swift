@@ -85,6 +85,19 @@ struct SettingsView: View {
                                     do { try store.updateSystemLaunchKey(true) } catch { store.error = error.localizedDescription }
                                 }
                             }
+                            Picker("触控板捏合", selection: Binding(get: { store.layout.pinchMode }, set: { mode in
+                                do { try store.updatePinchMode(mode) } catch { store.error = error.localizedDescription }
+                            })) {
+                                ForEach(PinchMode.allCases) { Text($0.title).tag($0) }
+                            }
+                            if store.layout.pinchMode != .off && !store.pinchRunning {
+                                Text("捏合手势未在监听：请在系统设置 → 隐私与安全性中允许 LaunchHub 使用“辅助功能”或“输入监控”，然后重新连接。").font(.callout).foregroundStyle(.secondary)
+                                Button("重新连接触控板手势") {
+                                    do { try store.updatePinchMode(store.layout.pinchMode) } catch { store.error = error.localizedDescription }
+                                }
+                            } else {
+                                Text("内捏打开启动台，外张收起启动台。").font(.callout).foregroundStyle(.secondary)
+                            }
                             Picker("触发角", selection: binding(\.hotCorner)) { Text("关闭").tag("off"); Text("左上角").tag("tl"); Text("右上角").tag("tr"); Text("左下角").tag("bl"); Text("右下角").tag("br") }
                             Picker("显示屏幕", selection: binding(\.screen)) {
                                 ForEach(ScreenTarget.allCases) { Text($0.title).tag($0.rawValue) }

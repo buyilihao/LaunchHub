@@ -11,13 +11,14 @@ import AppKit
         }
     }
     @MainActor static func main() {
-        do { try run(); print("PASS: pinch geometry, finger ownership, release/cancellation, invalid input, mode migration and transactional persistence") }
+        do { try run(); print("PASS: pinch geometry, finger ownership, release/cancellation, invalid input, mode migration, entry calibration and transactional persistence including reconnect") }
         catch { FileHandle.standardError.write(Data("FAIL: \(error.localizedDescription)\n".utf8)); exit(1) }
     }
     @MainActor static func run() throws {
         // Controlled trajectory calibration, not a claim of measured hardware sensitivity.
         let calibration = PinchCalibration(inwardRatio: 0.8, outwardRatio: 1.25,
             minimumRadius: 0.04, maximumTranslation: 0.12, maximumDuration: 3)
+        try check((try? PinchGestureController.calibration.validated()) != nil, "应用入口捏合校准参数必须通过校验")
         for (mode, count) in [(PinchMode.three, 3), (.fourOrFive, 4), (.fourOrFive, 5), (.five, 5)] {
             var recognizer = try PinchRecognizer(mode: mode, calibration: calibration)
             try check(try recognizer.consume(ring(count, radius: 0.25), timestamp: 0) == nil, "落指不触发")
@@ -96,6 +97,8 @@ import AppKit
         store.onPinchModeChange = { transitions.append($0) }
         try store.updatePinchMode(.three)
         try check(Store(stateURL: store.stateURL).layout.pinchMode == .three && transitions == [.three], "启用成功后保存")
+        try store.updatePinchMode(.three)
+        try check(store.layout.pinchMode == .three && transitions == [.three, .three], "重复选择当前模式可重新连接监听")
         store.onPinchModeChange = { if $0 == .five { throw LayoutError.invalid("registration failed") } }
         try rejects({ try store.updatePinchMode(.five) }, "监听失败应传出错误")
         try check(store.layout.pinchMode == .three, "监听失败保留原设置")

@@ -62,6 +62,7 @@ import SwiftUI
     var isRenaming: Bool { renamingApp != nil || renamingFolder != nil }
     @Published var systemLaunchKeyRunning = false
     var onSystemLaunchKeyChange: ((Bool) throws -> Void)?
+    @Published var pinchRunning = false
     var onPinchModeChange: ((PinchMode) throws -> Void)?
     @Published var iconPreviews: [String: NSImage] = [:]
     var onIconStyleChange: ((IconStyle) throws -> Void)?
