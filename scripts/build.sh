@@ -56,13 +56,21 @@ trap 'rm -rf "$BUILD_TEMP"' EXIT
 cp -R Resources/Icons "$BUILD_TEMP/IconMasters"
 swiftc -swift-version 5 -target arm64-apple-macosx26.0 Sources/IconStyle.swift Sources/LauncherIcon.swift Tools/LauncherIconRenderer.swift Tools/GenerateIcon.swift -o "$BUILD_TEMP/generate-icon"
 "$BUILD_TEMP/generate-icon" "$BUILD_TEMP/AppIcon.iconset"
-iconutil -c icns "$BUILD_TEMP/AppIcon.iconset" -o "$BUILD_TEMP/AppIcon.icns"
+# macOS 26 使用 Icon Composer 资源生成 Liquid Glass 图标及兼容 ICNS，避免旧式图标被系统再次套入底板。
+mkdir -p "$BUILD_TEMP/IconResources"
+xcrun actool "$PWD/Resources/AppIcon.icon" \
+    --compile "$BUILD_TEMP/IconResources" \
+    --app-icon AppIcon \
+    --output-partial-info-plist "$BUILD_TEMP/IconResources/assetcatalog-generated-info.plist" \
+    --minimum-deployment-target 26.0 --platform macosx --target-device mac \
+    --errors --warnings --notices --output-format human-readable-text
 swiftc -swift-version 5 -target arm64-apple-macosx26.0 -emit-library -module-name LaunchHubDockTile Sources/IconStyle.swift Sources/LauncherIcon.swift DockPlugin/DockTilePlugin.swift -o "$BUILD_TEMP/LaunchHubDockTile"
 APP="$PWD/dist/LaunchHub.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/LaunchHub "$APP/Contents/MacOS/LaunchHub"
-cp "$BUILD_TEMP/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$BUILD_TEMP/IconResources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$BUILD_TEMP/IconResources/Assets.car" "$APP/Contents/Resources/Assets.car"
 mkdir -p "$APP/Contents/Resources/Icons"
 cp "$BUILD_TEMP"/RenderedIcons/*.png "$APP/Contents/Resources/Icons/"
 mkdir -p "$APP/Contents/Resources/Donate"
@@ -103,6 +111,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIconName</key><string>AppIcon</string>
 <key>NSDockTilePlugIn</key><string>LaunchHubDockTile.docktileplugin</string>
 <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
 <key>CFBundleVersion</key><string>${APP_BUILD_NUMBER}</string>
