@@ -119,7 +119,10 @@ import SwiftUI
 
         store.query = "Fixture"
         let searchOrder = store.visible
-        try check(store.focusedItem == searchOrder.first, "搜索默认选中首个结果")
+        try check(store.focusedItem == nil && store.selection.isEmpty, "搜索不默认选中首个结果")
+        try check(store.keyboardTarget == searchOrder.first, "未移动焦点时回车仍指向首个结果")
+        store.navigateGrid(keyCode: 125)
+        try check(store.focusedItem == searchOrder.first, "搜索向下首次按键选中首个结果")
         store.navigateGrid(keyCode: 125)
         try check(store.focusedItem == searchOrder[1], "搜索向下逐项而非逐行移动")
         store.navigateGrid(keyCode: 123)

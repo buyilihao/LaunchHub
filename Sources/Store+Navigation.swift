@@ -78,12 +78,11 @@ extension Store {
         return pages.isEmpty ? [] : pages[max(0, min(page, pages.count - 1))]
     }
 
-    /// 当前键盘高亮项：多选非空时不显示焦点；搜索态下未显式移动焦点时默认命中首项。
+    /// 当前键盘高亮项：多选非空时不显示焦点；搜索与展开文件夹均不默认选中任何项目。
     var focusedItem: String? {
-        guard selection.isEmpty, !query.isEmpty || keyboardFocus != nil else { return nil }
+        guard selection.isEmpty, let keyboardFocus else { return nil }
         let items = currentItems
-        if let keyboardFocus, items.contains(keyboardFocus) { return keyboardFocus }
-        return query.isEmpty ? nil : items.first
+        return items.contains(keyboardFocus) ? keyboardFocus : nil
     }
 
     var keyboardTarget: String? {
@@ -118,12 +117,10 @@ extension Store {
 
     func activateKeyboardTarget() { if let id = keyboardTarget { activate(id) } }
 
-    /// 激活指定项目：文件夹则展开并聚焦首项；应用则立即隐退窗口并异步启动，失败时按修订号安全恢复。
+    /// 激活指定项目：文件夹展开但不预选成员；应用则立即隐退窗口并异步启动，失败时按修订号安全恢复。
     func activate(_ id: String) {
         if layout.folders.contains(where: { $0.id == id }) {
             rootPage = page; openFolder = id; if page != 0 { page = 0 }; selection = []
-            let first = currentItems.first
-            if keyboardFocus != first { keyboardFocus = first }
             return
         }
         guard apps[id] != nil else { error = "应用不存在：\(id)"; return }

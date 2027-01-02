@@ -70,9 +70,9 @@ struct LauncherTile: View, Equatable {
             .animation(reduceMotion ? nil : FolderDropAppearance.hoverAnimation, value: renderState.dropTarget)
             .background {
                 if focused || hovered {
-                    RoundedRectangle(cornerRadius: (size + 12) * 0.24)
+                    RoundedRectangle(cornerRadius: (size + 4) * 0.24)
                         .fill(.black.opacity(focused ? 0.28 : 0.12))
-                        .frame(width: size + 12, height: size + 12).allowsHitTesting(false)
+                        .frame(width: size + 4, height: size + 4).allowsHitTesting(false)
                 }
             }
             if renderState.renamingApp {

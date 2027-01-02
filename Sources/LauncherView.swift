@@ -208,7 +208,7 @@ struct LauncherView: View {
         }
     }
 
-    /// 按文件夹内容自适应列数与面板宽度；多页文件夹以最大页项目数确定稳定尺寸。
+    /// 按完整列数铺开固定宽度面板，图标从左侧起始排列；多页文件夹以最满一页确定稳定尺寸。
     func folderLayout(size: CGSize, snapshot: GridPresentation) -> FolderPanelLayout {
         FolderPanelGeometry.layout(size: size, pageCounts: snapshot.pages.map(\.count),
                                    columns: store.layout.columns, rows: store.layout.rows,

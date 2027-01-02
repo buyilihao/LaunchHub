@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// 文件夹面板的自适应布局：按每页最多项目数收紧列数与宽度，使少量图标时面板比例协调且内容居中。
+/// 文件夹面板布局：按完整列数铺开宽度并从左侧起始排列图标，不随项目数量收窄或居中网格。
 struct FolderPanelLayout: Equatable {
     let bounds: CGRect
     let columns: Int
@@ -15,24 +15,27 @@ enum FolderPanelGeometry {
         let safeColumns = max(1, columns)
         let safeRows = max(1, rows)
         let maxItems = max(1, pageCounts.max() ?? 0)
-        let effectiveColumns = min(safeColumns, maxItems)
         let rowHeight = max(70, (Double(size.height) - 260) / Double(safeRows))
-        let rowCount = max(1, (maxItems + effectiveColumns - 1) / effectiveColumns)
+        let rowCount = max(1, (maxItems + safeColumns - 1) / safeColumns)
         let maxHeight = max(70, Double(size.height) - 260)
-        let height = min(maxHeight, Double(rowCount) * rowHeight + 12)
 
         let heightFitted = min(max(0, iconSize),
                                max(Double(GridColumnMetrics.minimumTileSize),
                                    rowHeight - Double(GridColumnMetrics.labelReserve)))
         let cellWidth = CGFloat(heightFitted * Double(GridColumnMetrics.maxCellWidthRatio))
         let spacing = GridColumnMetrics.fixedSpacing
-        let gridWidth = CGFloat(effectiveColumns) * cellWidth + CGFloat(effectiveColumns - 1) * spacing
-        // 两侧各留半个单元格作为呼吸空间，使网格与面板水平居中且少量图标时不会出现大片空白。
+        let gridWidth = CGFloat(safeColumns) * cellWidth + CGFloat(safeColumns - 1) * spacing
+        // 两侧留出呼吸空间，使面板维持接近原生启动台的完整比例，同时网格仍与根页面列对齐。
+        let horizontalPadding = max(16, CGFloat(heightFitted) * 0.45)
+        // 单行文件夹保留充足的上下留白，使面板接近原生启动台的展开比例。
+        let contentHeight = Double(rowCount) * rowHeight + 12
+        let minimumSingleRowHeight = max(rowHeight + 12, Double(heightFitted) * 2.5)
+        let height = min(maxHeight, max(contentHeight, minimumSingleRowHeight))
         let maxWidth = max(0, Double(size.width) * 0.875)
-        let width = min(CGFloat(maxWidth), gridWidth + cellWidth)
+        let width = min(CGFloat(maxWidth), gridWidth + horizontalPadding * 2)
         let bounds = CGRect(x: (size.width - width) / 2, y: size.height / 2 - 8 - CGFloat(height) / 2,
                             width: width, height: CGFloat(height))
-        return FolderPanelLayout(bounds: bounds, columns: effectiveColumns, rowHeight: rowHeight)
+        return FolderPanelLayout(bounds: bounds, columns: safeColumns, rowHeight: rowHeight)
     }
 }
 
@@ -54,6 +57,9 @@ struct LauncherFolderPanel<Grid: View, Controls: View>: View {
         let bounds = layout.bounds
         let rowHeight = layout.rowHeight
         let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
+        let maxItems = max(snapshot.pages.map(\.count).max() ?? 0, snapshot.currentItems.count)
+        let rowCount = max(1, (maxItems + layout.columns - 1) / layout.columns)
+        let gridHeight = min(CGFloat(rowCount) * CGFloat(rowHeight), bounds.height - 12)
         return VStack(spacing: 22) {
             // 将标题保留在容器自身的布局与命中测试边界之内。
             Group {
@@ -67,8 +73,9 @@ struct LauncherFolderPanel<Grid: View, Controls: View>: View {
                 }
             }.frame(height: 34).launcherControl()
             gridContent(rowHeight)
+            .frame(height: gridHeight)
             .padding(.vertical, 6)
-            .frame(width: bounds.width, height: bounds.height)
+            .frame(width: bounds.width, height: bounds.height, alignment: .bottom)
             .background(GeometryReader { proxy in
                 Color.clear.preference(key: FolderPanelBounds.self, value: proxy.frame(in: .named("launcher")))
             })

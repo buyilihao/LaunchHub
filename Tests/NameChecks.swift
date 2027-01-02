@@ -65,12 +65,12 @@ import AppKit
         store.layout.order = ["folder"]
         store.layout.folders = [Folder(id: "folder", name: "工具", apps: [a, z])]
         store.activate("folder")
-        try check(store.focusedItem == a, "展开文件夹自动选中首个成员")
+        try check(store.focusedItem == nil && store.keyboardFocus == nil, "展开文件夹不默认选中首个成员")
         store.rename("folder")
         try check(store.isRenaming && !store.beginLongPressUninstall(), "编辑文件夹名称时不能进入卸载模式")
         store.finishFolderRename("folder", value: "  办公工具  ")
-        try check(store.name("folder") == "办公工具" && store.openFolder == "folder" && store.focusedItem == a,
-                  "提交文件夹名称保留展开位置和焦点")
+        try check(store.name("folder") == "办公工具" && store.openFolder == "folder" && store.focusedItem == nil,
+                  "提交文件夹名称保留展开位置且不产生默认焦点")
         let folderReload = Store(stateURL: stateURL)
         try check(folderReload.name("folder") == "办公工具" && folderReload.error == nil, "文件夹名称必须持久化")
         store.rename("folder"); store.finishFolderRename("folder", value: nil)
@@ -85,7 +85,7 @@ import AppKit
         blocked.rename("folder"); blocked.finishFolderRename("folder", value: "不能保存")
         try check(blocked.error != nil && blocked.name("folder") == "办公工具", "写入失败不能发布未保存的名称")
         print("PASS: display-name editing, persistence, original/alias/pinyin/initial search, name ordering, cancel and restore")
-        print("PASS: folder inline rename, initial focus, preserved location, persistence, cancel, empty-name rejection and write failure")
+        print("PASS: folder inline rename, no default focus, preserved location, persistence, cancel, empty-name rejection and write failure")
     }
     @MainActor static func searchRelevance(_ root: URL) throws {
         let store = Store(stateURL: root.appendingPathComponent("search-relevance.json"))
