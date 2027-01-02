@@ -98,11 +98,11 @@ Application data lives in `~/Library/Application Support/LaunchHub/`:
 
 | File | Purpose |
 | --- | --- |
-| `layout.json` | App order, folders, aliases, and all settings (current layout format v3) |
+| `layout.json` | App order, folders, aliases, and all settings (current layout format v4) |
 | `layout.before-import.json` | Automatic snapshot before importing a layout |
 | `layout.before-reorganize.json` | Automatic snapshot before one-click arrange |
 
-JSON backups remain compatible with legacy v1/v2 layouts and migrate automatically, converging old sort and background settings to the new defaults.
+JSON backups remain compatible with legacy v1/v2/v3 layouts and migrate automatically, converging old sort and background settings to the new defaults.
 
 ## Known Limitations
 

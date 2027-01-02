@@ -1,5 +1,5 @@
 // 启动台持久化布局数据模型与结构变更规则：定义 Layout、Folder、分页返回策略及拖拽意图。
-// 负责 v1/v2/v3 向后兼容解码、结构不变量校验以及分组、移动与放置变换。
+// 负责 v1/v2/v3/v4 向后兼容解码、结构不变量校验以及分组、移动与放置变换。
 
 import Foundation
 
@@ -26,9 +26,9 @@ struct Folder: Codable, Identifiable, Equatable {
     var apps: [String]
     var pageStarts: [String]? = nil
 }
-/// 启动台完整配置与网格布局模型（v3），同时作为 JSON 持久化与备份交换格式。
+/// 启动台完整配置与网格布局模型（v4），同时作为 JSON 持久化与备份交换格式。
 struct Layout: Codable, Equatable {
-    var version = 3
+    var version = 4
     var order: [String] = []
     var pageStarts: [String]? = nil
     var folders: [Folder] = []
@@ -68,11 +68,13 @@ struct Layout: Codable, Equatable {
         let legacyValues = try decoder.container(keyedBy: LegacyCodingKeys.self)
         let legacySystemLaunchKey = try legacyValues.decodeIfPresent(Bool.self, forKey: .systemLaunchKey) ?? false
         let sourceVersion = try values.decode(Int.self, forKey: .version)
-        guard sourceVersion == 1 || sourceVersion == 2 || sourceVersion == 3 else { throw LayoutError.invalid("不支持的备份版本：\(sourceVersion)") }
+        guard (1...4).contains(sourceVersion) else { throw LayoutError.invalid("不支持的备份版本：\(sourceVersion)") }
         order = try values.decode([String].self, forKey: .order)
         pageStarts = try values.decodeIfPresent([String].self, forKey: .pageStarts)
         folders = try values.decode([Folder].self, forKey: .folders)
         hidden = try values.decode(Set<String>.self, forKey: .hidden)
+        // v4 默认隐藏与启动台用途重复的系统 Apps；升级时迁移一次，v4 中取消隐藏后保持用户选择。
+        if sourceVersion < 4 { hidden.insert("/System/Applications/Apps.app") }
         lastOpened = try values.decode([String: Date].self, forKey: .lastOpened)
         // 早期布局未支持应用显示名覆盖。
         aliases = try values.decodeIfPresent([String: String].self, forKey: .aliases) ?? [:]
@@ -122,12 +124,12 @@ struct Layout: Codable, Equatable {
         }
         // v1 版本同时显示菜单栏与 Dock 图标且无自定义快捷键，迁移时保留该行为。
         if sourceVersion == 1 { showDockIcon = true }
-        version = 3
+        version = 4
     }
 
     /// 校验参数合法性与结构不变量（无重复、无嵌套文件夹、应用路径为绝对路径且分页边界有效）。
     func validated() throws -> Layout {
-        guard version == 3 else { throw LayoutError.invalid("不支持的备份版本：\(version)") }
+        guard version == 4 else { throw LayoutError.invalid("不支持的备份版本：\(version)") }
         guard (3...12).contains(columns), (2...8).contains(rows), (40...140).contains(iconSize), (0...0.5).contains(dimming),
               ["custom", "name", "added", "used"].contains(sort), ["off", "tl", "tr", "bl", "br"].contains(hotCorner),
               ScreenTarget(rawValue: screen) != nil, background == "wallpaper",

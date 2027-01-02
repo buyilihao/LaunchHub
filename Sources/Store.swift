@@ -121,7 +121,11 @@ import SwiftUI
         repository = LayoutRepository(url: stateURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LaunchHub/layout.json"))
         do {
             if let saved = try repository.load() { layout = saved }
-            else { needsFirstLaunchSetup = true }
+            else {
+                needsFirstLaunchSetup = true
+                // macOS 自带的 Apps 与启动台用途重复，全新安装默认隐藏；之后仍可在设置中取消隐藏。
+                layout.hidden = ["/System/Applications/Apps.app"]
+            }
         } catch { self.error = "读取布局失败：\(error.localizedDescription)" }
     }
 

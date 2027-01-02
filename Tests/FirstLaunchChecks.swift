@@ -10,6 +10,8 @@ import Carbon
         precondition(!layout.scrolling && layout.columns == 7 && layout.rows == 5)
         precondition(layout.iconSize == 116 && layout.background == "wallpaper" && layout.dimming == 0.30)
         precondition(!layout.hideNames && layout.hideDock && layout.showMenuBarIcon && !layout.showDockIcon && layout.iconStyle == .classic)
+        precondition(layout.hidden == ["/System/Applications/Apps.app"], "全新安装默认隐藏系统 Apps 应用")
+        precondition(layout.version == 4, "当前布局格式为 v4")
         precondition(layout.shortcut == "f4" && layout.resolvedShortcut == KeyShortcut(keyCode: 118, modifiers: 0, label: "F4"))
         precondition(layout.hotCorner == "off" && layout.screen == "cursor" && layout.pageReturnPolicy == .always)
         precondition(!layout.showHiddenInSearch && layout.optionUninstall)
@@ -45,7 +47,7 @@ import Carbon
 
         var existing = layout
         existing.shortcut = "optionSpace"; existing.hotCorner = "bl"; existing.showDockIcon = true
-        existing.iconSize = 100; existing.dimming = 0.25
+        existing.iconSize = 100; existing.dimming = 0.25; existing.hidden = []
         try JSONEncoder().encode(existing).write(to: url)
         let upgraded = Store(stateURL: url)
         try upgraded.initializeFirstLaunch { registrations += 1 }

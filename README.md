@@ -128,11 +128,11 @@ sudo xattr -rd com.apple.quarantine /Applications/LaunchHub.app
 
 | 文件 | 用途 |
 | --- | --- |
-| `layout.json` | 应用排序、文件夹、别名及全部设置（当前布局格式 v3） |
+| `layout.json` | 应用排序、文件夹、别名及全部设置（当前布局格式 v4） |
 | `layout.before-import.json` | 导入布局前的自动快照 |
 | `layout.before-reorganize.json` | 一键整理前的自动快照 |
 
-JSON 备份格式与旧版 v1/v2 配置自动兼容并迁移；兼容旧布局的排序与背景设置会收敛到新的默认值。
+JSON 备份格式与旧版 v1/v2/v3 配置自动兼容并迁移；兼容旧布局的排序与背景设置会收敛到新的默认值。
 
 ## 已知边界
 

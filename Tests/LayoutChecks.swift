@@ -134,11 +134,19 @@ import Foundation
         oldSchema.removeValue(forKey: "customShortcut"); oldSchema.removeValue(forKey: "showMenuBarIcon"); oldSchema.removeValue(forKey: "showDockIcon"); oldSchema.removeValue(forKey: "hideDock")
         let migrated = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         var expectedMigration = layout; expectedMigration.showDockIcon = true
-        precondition(migrated == expectedMigration && migrated.version == 3 && migrated.hideDock && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局并规范为默认排序与系统壁纸")
+        expectedMigration.hidden.insert("/System/Applications/Apps.app")
+        precondition(migrated == expectedMigration && migrated.version == 4 && migrated.hideDock && migrated.sort == "name" && migrated.background == "wallpaper", "v1迁移应完整保留布局、默认隐藏系统 Apps 并规范为默认排序与系统壁纸")
         oldSchema["dimming"] = 0.7
         let narrowed = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)).validated()
         precondition(narrowed.dimming == 0.5, "超出新上限的背景深度应收敛到上限而不是判定为无效")
         oldSchema["dimming"] = layout.dimming
+        var v3Schema = try JSONSerialization.jsonObject(with: JSONEncoder().encode(layout)) as! [String: Any]
+        v3Schema["version"] = 3; v3Schema["hidden"] = []
+        let migratedV3 = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: v3Schema)).validated()
+        precondition(migratedV3.version == 4 && migratedV3.hidden.contains("/System/Applications/Apps.app"), "v3升级默认隐藏系统 Apps")
+        var unhiddenV4 = migratedV3; unhiddenV4.hidden.remove("/System/Applications/Apps.app")
+        let preservedUnhidden = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(unhiddenV4)).validated()
+        precondition(!preservedUnhidden.hidden.contains("/System/Applications/Apps.app"), "v4保留用户取消隐藏系统 Apps 的选择")
         oldSchema["version"] = 2
         do { _ = try JSONDecoder().decode(Layout.self, from: JSONSerialization.data(withJSONObject: oldSchema)); fatalError("v2缺失必需字段不得静默补齐") } catch DecodingError.keyNotFound { }
         var withShortcut = layout
