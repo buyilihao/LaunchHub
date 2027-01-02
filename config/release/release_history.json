@@ -5,8 +5,134 @@
     "product_id": "launchhub",
     "channel": "direct"
   },
-  "current_release_id": "1eed05e4-5b06-4773-8266-f07e553b8826",
+  "current_release_id": "7a3ac447-755e-4cb4-948c-f60040906462",
   "records": [
+    {
+      "schema_version": 2,
+      "release_id": "7a3ac447-755e-4cb4-948c-f60040906462",
+      "task_id": "8a49c838-9608-4d36-bca3-5f276fc4c1ac",
+      "product": {
+        "app_id": "local.launchhub.LaunchHub",
+        "product_id": "launchhub",
+        "display_name": "LaunchHub",
+        "artifact_prefix": "LaunchHub",
+        "channel": "direct"
+      },
+      "version": "0.2.1",
+      "build_number": 6,
+      "release_notes": "自用构建：包含最新改动",
+      "published_at": "2027-01-02T12:25:53+00:00",
+      "status": "published",
+      "retracted_reason": null,
+      "artifacts": [
+        {
+          "kind": "full_installer",
+          "format": "pkg",
+          "platform": "macos",
+          "architecture": "arm64",
+          "filename": "LaunchHub-0.2.1-arm64-7a3ac447.pkg",
+          "size_bytes": 4670891,
+          "sha256": "3cb9003ea641812a7c1be8b003fd280fb86a89f148c8b75ec2841bfbba517f24",
+          "manifest_id": "7a3ac447-755e-4cb4-948c-f60040906462"
+        }
+      ],
+      "installation": {
+        "resident_background": true,
+        "package_format": "pkg",
+        "install_location": "/Applications/LaunchHub.app",
+        "installer_flow_version": 2,
+        "package_id": "local.launchhub.LaunchHub.installer",
+        "package_version": "0.2.1",
+        "auto_close": true,
+        "auto_launch": true
+      },
+      "source": {
+        "status": "recorded",
+        "git_commit": "187ff29ef5b5a70860a8a086e130386596dee7ec",
+        "git_dirty": true,
+        "snapshot_id": "811ca6e7e300ea7dc09286f97e2f3c937504b44318bc0dbd0050ba92f48455d4"
+      },
+      "build_environment": {
+        "builder_version": "2.0.0",
+        "macos_version": "27.2.1",
+        "swift_version": "swift-driver version: 1.168.6 Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+        "architecture": "arm64"
+      },
+      "signing": {
+        "status": "verified",
+        "strategy": "persistent-self-signed",
+        "certificate_sha1": "838EEE5404CF084078A245061D9A6F635A92E73D",
+        "common_name": "LaunchHub Release Signing",
+        "identifier": "local.launchhub.LaunchHub",
+        "cdhash": "28c822af243ea2c1a5a9a31f03174d8385eb571e",
+        "dock_plugin_cdhash": "2bdbd1e313f8e86db76b55f1f2e02b55911efa8c",
+        "verification": "passed"
+      },
+      "legacy_migrated": false
+    },
+    {
+      "schema_version": 2,
+      "release_id": "cb72cbcd-c73e-48ce-88ba-d93bbcdb64b0",
+      "task_id": "7c3abc4c-c5d2-4f67-a799-f7503f139457",
+      "product": {
+        "app_id": "local.launchhub.LaunchHub",
+        "product_id": "launchhub",
+        "display_name": "LaunchHub",
+        "artifact_prefix": "LaunchHub",
+        "channel": "direct"
+      },
+      "version": "0.2.0",
+      "build_number": 5,
+      "release_notes": "自用构建：包含最新改动",
+      "published_at": "2027-01-02T12:24:20+00:00",
+      "status": "published",
+      "retracted_reason": null,
+      "artifacts": [
+        {
+          "kind": "full_installer",
+          "format": "pkg",
+          "platform": "macos",
+          "architecture": "arm64",
+          "filename": "LaunchHub-0.2.0-arm64-cb72cbcd.pkg",
+          "size_bytes": 4670895,
+          "sha256": "1267fe79e37cfc83a1fa7399cb5896a12e7beb5c08b6baf68aa98e85bf98c798",
+          "manifest_id": "cb72cbcd-c73e-48ce-88ba-d93bbcdb64b0"
+        }
+      ],
+      "installation": {
+        "resident_background": true,
+        "package_format": "pkg",
+        "install_location": "/Applications/LaunchHub.app",
+        "installer_flow_version": 2,
+        "package_id": "local.launchhub.LaunchHub.installer",
+        "package_version": "0.2.0",
+        "auto_close": true,
+        "auto_launch": true
+      },
+      "source": {
+        "status": "recorded",
+        "git_commit": "187ff29ef5b5a70860a8a086e130386596dee7ec",
+        "git_dirty": false,
+        "snapshot_id": "e24f92babc0002d97988eea80d0439fef46569cb3bd4fac636080c7cf8e334f1"
+      },
+      "build_environment": {
+        "builder_version": "2.0.0",
+        "macos_version": "27.2.1",
+        "swift_version": "swift-driver version: 1.168.6 Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+        "architecture": "arm64"
+      },
+      "signing": {
+        "status": "verified",
+        "strategy": "persistent-self-signed",
+        "certificate_sha1": "838EEE5404CF084078A245061D9A6F635A92E73D",
+        "common_name": "LaunchHub Release Signing",
+        "identifier": "local.launchhub.LaunchHub",
+        "cdhash": "61b866bba2063762ac32ac5d4c5f6eab03d8821d",
+        "dock_plugin_cdhash": "737f3b41e66835139c14414fb23587a7ed65417e",
+        "verification": "passed"
+      },
+      "legacy_migrated": false
+    },
     {
       "schema_version": 2,
       "release_id": "1eed05e4-5b06-4773-8266-f07e553b8826",
